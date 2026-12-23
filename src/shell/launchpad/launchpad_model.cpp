@@ -527,14 +527,14 @@ void LaunchpadModel::sendToDesktop(const std::string &key)
     });
 }
 
-bool LaunchpadModel::launchRow(int row)
+bool LaunchpadModel::launchRow(int row, const std::string &outputName)
 {
     if (row < 0 || row >= count())
         return false;
-    return launch(rows()[size_t(row)].id);
+    return launch(rows()[size_t(row)].id, outputName);
 }
 
-bool LaunchpadModel::launch(const std::string &idOrPath)
+bool LaunchpadModel::launch(const std::string &idOrPath, const std::string &outputName)
 {
     DesktopEntryPtr entry = m_applications.byId(idOrPath);
     if (!entry)
@@ -551,7 +551,9 @@ bool LaunchpadModel::launch(const std::string &idOrPath)
     const std::vector<std::string> command = entry->command();
     if (command.empty())
         return false;
-    m_launcher.launchCommand(command, entry->workingDirectory, entry->id);
+    const std::string output =
+            !outputName.empty() || !launchOutput ? outputName : launchOutput();
+    m_launcher.launchCommand(command, entry->workingDirectory, entry->id, {}, output);
     applicationLaunched();
     return true;
 }

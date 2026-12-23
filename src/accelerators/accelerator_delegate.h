@@ -28,6 +28,9 @@ public:
     // org.cutefish.ClipboardHistory.toggle.
     virtual void toggleClipboardHistory() = 0;
 
+    // org.cutefish.EmojiPicker.toggle.
+    virtual void toggleEmojiPicker() = 0;
+
     // org.cutefish.MenuBar: control the current MPRIS player.
     virtual void mediaPlayPause() = 0;
     virtual void mediaPause() = 0;
@@ -54,6 +57,8 @@ class DBusAcceleratorDelegate : public AcceleratorDelegate
 public:
     // The launchpad drawn in this process; unset, the call goes over D-Bus.
     std::function<void()> launchpadToggle;
+    // The emoji picker drawn in this process; unset, the call goes over D-Bus.
+    std::function<void()> emojiPickerToggle;
     // Starts a command the way the shell starts applications; unset, custom
     // shortcuts run nothing.
     std::function<void(const std::vector<std::string> &command)> launchCommand;
@@ -64,6 +69,7 @@ public:
     void startCaptureMode() override;
     void stopScreenRecording() override;
     void toggleClipboardHistory() override;
+    void toggleEmojiPicker() override;
     void mediaPlayPause() override;
     void mediaPause() override;
     void mediaPrevious() override;

@@ -419,6 +419,39 @@ base::Rect WindowManager::outputForNewWindow() const
     return m_outputBounds;
 }
 
+std::optional<base::Rect> WindowManager::outputBoundsForName(const std::string &waylandName) const
+{
+    if (m_displayManager && m_displayManager->applied()) {
+        for (const auto &logical : m_displayManager->applied()->logicalDisplays) {
+            if (!logical.bounds.isEmpty() && logical.waylandName == waylandName)
+                return logical.bounds;
+        }
+        return std::nullopt;
+    }
+    if (!m_outputBounds.isEmpty()
+        && (waylandName.empty() || waylandName == compositor::Output().name))
+        return m_outputBounds;
+    return std::nullopt;
+}
+
+void WindowManager::recordLaunch(const std::string &applicationId, const std::string &activationToken,
+                                 const std::string &outputName,
+                                 std::chrono::steady_clock::time_point deadline)
+{
+    m_launchPlacements.record({applicationId, activationToken, outputName, deadline});
+}
+
+std::optional<base::Rect> WindowManager::takeLaunchOutput(const std::string &applicationId,
+                                                          const std::string &activationToken)
+{
+    const std::optional<LaunchPlacement> placement = m_launchPlacements.take(
+            applicationId, activationToken,
+            [this](const std::string &name) { return outputBoundsForName(name).has_value(); });
+    if (!placement)
+        return std::nullopt;
+    return outputBoundsForName(placement->outputName);
+}
+
 base::Rect WindowManager::workAreaForOutput(const base::Rect &outputBounds) const
 {
     if (m_displayManager && m_displayManager->applied()) {
@@ -697,8 +730,10 @@ Window *WindowManager::createWindow(compositor::Surface *rootSurface, const Wind
         if (workArea.isEmpty())
             workArea = workAreaFor(window);
         window->setBounds(m_placement.place(window->frameInsets().outset(size), workArea));
-        if (init.positionManaged)
-            window->setBounds(boundsForNewWindow(window, window->bounds()));
+        if (init.positionManaged) {
+            window->setBounds(boundsForNewWindow(window, window->bounds(), init.launchOutput,
+                                                 init.output));
+        }
     }
 
     // Before anything is drawn or announced.
@@ -712,7 +747,9 @@ Window *WindowManager::createWindow(compositor::Surface *rootSurface, const Wind
     return window;
 }
 
-base::Rect WindowManager::boundsForNewWindow(const Window *window, base::Rect bounds) const
+base::Rect WindowManager::boundsForNewWindow(const Window *window, base::Rect bounds,
+                                             bool launchOutput,
+                                             const base::Rect &launchOutputBounds) const
 {
     const compositor::Surface *surface = window->rootSurface();
     if (surface && surface->placementAnchor()) {
@@ -722,8 +759,12 @@ base::Rect WindowManager::boundsForNewWindow(const Window *window, base::Rect bo
         if (!workArea.isEmpty())
             return placeAtAnchor(bounds.size(), anchor, workArea);
     }
-    if (!requestedPlacement(window, &bounds) && !restorePlacement(window, &bounds))
+    const base::Rect *preferredOutput =
+            launchOutput && !launchOutputBounds.isEmpty() ? &launchOutputBounds : nullptr;
+    if (!requestedPlacement(window, &bounds)
+        && !restorePlacement(window, &bounds, preferredOutput)) {
         bounds = window_positioner::boundsForNewWindow(window, bounds);
+    }
     return bounds;
 }
 
@@ -769,7 +810,8 @@ void WindowManager::rememberPlacement(const Window *window)
                                           RememberedPlacement {bounds, outputBoundsFor(window)}));
 }
 
-bool WindowManager::restorePlacement(const Window *window, base::Rect *bounds) const
+bool WindowManager::restorePlacement(const Window *window, base::Rect *bounds,
+                                     const base::Rect *preferredOutput) const
 {
     const compositor::Surface *surface = window->rootSurface();
     if (!surface || surface->restoreId().empty())
@@ -778,11 +820,18 @@ bool WindowManager::restorePlacement(const Window *window, base::Rect *bounds) c
             m_rememberedPlacements.find(placementKey(window->applicationId(), surface->restoreId()));
     if (!remembered)
         return false;
-    const base::Rect workArea = placementWorkAreaForOutput(remembered->output);
+    const base::Rect targetOutput =
+            preferredOutput && !preferredOutput->isEmpty() ? *preferredOutput : remembered->output;
+    const base::Rect workArea = placementWorkAreaForOutput(targetOutput);
     if (workArea.isEmpty())
         return false;
     const base::Rect &previous = remembered->bounds;
-    bounds->moveTopLeft(previous.topLeft());
+    base::Point topLeft = previous.topLeft();
+    if (targetOutput != remembered->output) {
+        topLeft = targetOutput.topLeft()
+                + (previous.topLeft() - remembered->output.topLeft());
+    }
+    bounds->moveTopLeft(topLeft);
     if (surface->resizeAnchor() == compositor::ResizeAnchor::Center) {
         bounds->translate((previous.width() - bounds->width()) / 2,
                           (previous.height() - bounds->height()) / 2);

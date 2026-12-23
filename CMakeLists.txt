@@ -502,6 +502,8 @@ add_library(cutefish-wm STATIC
     src/wm/stranded_windows.h
     src/wm/window_manager.cpp
     src/wm/window_manager.h
+    src/wm/launch_placement.cpp
+    src/wm/launch_placement.h
     src/wm/quit_all.cpp
     src/wm/quit_all.h
     src/wm/dock_layout_manager.cpp

@@ -253,6 +253,7 @@ private:
     void stopAwaitingContent();
     void sendPopupConfigure(const base::Rect &bounds, bool reposition);
     void applyCommittedState(const CommittedState &state);
+    bool takeLaunchOutput();
     void mapToplevel();
     void unmapToplevel();
     void mapPopup();
@@ -310,6 +311,7 @@ private:
 
     WindowStateType m_initialStateType = WindowStateType::Normal;
     base::Rect m_initialOutput;
+    bool m_launchOutput = false;
     std::string m_fullscreenOutputName;
     bool m_initialConfigureSent = false;
 

@@ -87,6 +87,7 @@ public:
     void startCaptureMode() override { captures.push_back("capture-mode"); }
     void stopScreenRecording() override { captures.push_back("stop-recording"); }
     void toggleClipboardHistory() override { ++clipboardHistoryToggles; }
+    void toggleEmojiPicker() override { ++emojiPickerToggles; }
     void mediaPlayPause() override { media.push_back("media-play-pause"); }
     void mediaPause() override { media.push_back("media-pause"); }
     void mediaPrevious() override { media.push_back("media-previous"); }
@@ -104,6 +105,7 @@ public:
 
     int appListToggles = 0;
     int clipboardHistoryToggles = 0;
+    int emojiPickerToggles = 0;
     std::vector<std::string> captures;
     std::vector<std::string> levels;
     std::vector<std::string> media;

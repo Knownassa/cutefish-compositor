@@ -98,14 +98,20 @@ void DockWindow::hideTooltip()
         m_tooltip->hide();
 }
 
+std::string DockWindow::currentOutputName() const
+{
+    const Shell::Output *output = m_shell->output({});
+    return output ? output->name : std::string();
+}
+
 void DockWindow::iconClicked(DockIcon *icon, int button)
 {
     switch (icon->kind()) {
     case DockIcon::Kind::Application:
         if (button == int(ui::MouseButton::Left))
-            m_dock->applications().clicked(icon->key());
+            m_dock->applications().clicked(icon->key(), currentOutputName());
         else if (button == int(ui::MouseButton::Middle))
-            m_dock->applications().openNewInstance(icon->key());
+            m_dock->applications().openNewInstance(icon->key(), currentOutputName());
         break;
     case DockIcon::Kind::Minimized:
         if (button == int(ui::MouseButton::Left))
@@ -157,7 +163,9 @@ void DockWindow::iconMenuRequested(DockIcon *icon)
             });
         }
         if (!item.running)
-            menu->addItem(tr("Open"), [&model, id] { model.openNewInstance(id); });
+            menu->addItem(tr("Open"), [&model, id, output = currentOutputName()] {
+                model.openNewInstance(id, output);
+            });
         if (item.running)
             menu->addItem(tr("Quit"), [&model, id] { model.quit(id); });
         break;
@@ -619,7 +627,7 @@ uint32_t DockWindow::dropAt(const ui::PointF &position)
             announceGeometry();
         }
     } else if (DockIcon *opener = fileDropApplication()) {
-        if (m_dock->applications().openFiles(opener->key(), m_drop.paths))
+        if (m_dock->applications().openFiles(opener->key(), m_drop.paths, currentOutputName()))
             action = ui::CopyAction;
     } else if (m_drop.hovered == m_trash && m_drop.files && m_drop.offer) {
         action = (m_drop.offer->sourceActions() & ui::MoveAction) ? ui::MoveAction : ui::CopyAction;

@@ -201,6 +201,7 @@ private:
     void announceGeometry();
     DockIcon *iconAt(const ui::PointF &position) const;
     void reorderMinimized();
+    std::string currentOutputName() const;
     void retire(DockIcon *icon);
     void prepareDockMenu(const std::string &id, const std::shared_ptr<compositor::MenuModel> &dockMenu);
     static void callLaunchpad(base::dbus::Connection *bus, const char *method);

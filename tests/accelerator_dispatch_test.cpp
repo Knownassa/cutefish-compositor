@@ -529,6 +529,31 @@ TEST_F(AcceleratorTest, TheClipboardHistoryKeyGoesToTheShellUnderBothConventions
     EXPECT_EQ(paste, keyboardDelegate->keys);
 }
 
+TEST_F(AcceleratorTest, TheEmojiPickerKeyGoesToTheShellUnderBothConventions)
+{
+    wm::Window *window = makeWindow(base::Rect(100, 100, 300, 200));
+    manager.activation()->activate(window);
+    auto delegateOwner = std::make_unique<RecordingKeyboardDelegate>();
+    RecordingKeyboardDelegate *keyboardDelegate = delegateOwner.get();
+    input::Keyboard keyboard(std::move(delegateOwner), &seat);
+
+    chord({KEY_LEFTMETA}, KEY_DOT);
+    EXPECT_EQ(1, delegate.emojiPickerToggles);
+    for (const auto &[code, pressed] : keyboardDelegate->keys)
+        EXPECT_NE(static_cast<uint32_t>(KEY_DOT), code);
+
+    seat.setShortcutConvention(input::ShortcutConvention::Command);
+    configuration->setConvention(input::ShortcutConvention::Command);
+    keyboardDelegate->keys.clear();
+    chord({KEY_LEFTCTRL, KEY_LEFTALT}, KEY_SPACE);
+    EXPECT_EQ(2, delegate.emojiPickerToggles);
+    for (const auto &[code, pressed] : keyboardDelegate->keys)
+        EXPECT_NE(static_cast<uint32_t>(KEY_SPACE), code);
+    keyboardDelegate->keys.clear();
+    chord({KEY_LEFTMETA}, KEY_SPACE);
+    EXPECT_EQ(2, delegate.emojiPickerToggles);
+}
+
 TEST_F(AcceleratorTest, SendPasteTypesTheApplicationsPasteShortcut)
 {
     auto delegateOwner = std::make_unique<RecordingKeyboardDelegate>();

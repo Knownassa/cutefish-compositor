@@ -47,6 +47,25 @@ add_library(cutefish-shell-clipboard-view STATIC
 target_link_libraries(cutefish-shell-clipboard-view PUBLIC cutefish-shell cutefish-shell-clipboard)
 target_link_libraries(cutefish-compositor PRIVATE cutefish-shell-clipboard-view)
 
+add_library(cutefish-shell-emoji STATIC
+    src/shell/emoji/emoji_data.cpp
+    src/shell/emoji/emoji_data.h
+    src/shell/emoji/emoji_model.cpp
+    src/shell/emoji/emoji_model.h
+)
+target_link_libraries(cutefish-shell-emoji PUBLIC cutefish-shell-common PkgConfig::TitleText)
+target_link_libraries(cutefish-compositor PRIVATE cutefish-shell-emoji)
+
+add_library(cutefish-shell-emoji-view STATIC
+    src/shell/emoji/emoji_picker.cpp
+    src/shell/emoji/emoji_picker.h
+    src/shell/emoji/emoji_picker_view.cpp
+    src/shell/emoji/emoji_picker_view.h
+)
+target_link_libraries(cutefish-shell-emoji-view PUBLIC cutefish-shell cutefish-shell-emoji
+    cutefish-shell-clipboard)
+target_link_libraries(cutefish-compositor PRIVATE cutefish-shell-emoji-view)
+
 add_library(cutefish-shell-notresponding STATIC
     src/shell/notresponding/not_responding_sheets.cpp
     src/shell/notresponding/not_responding_sheets.h
@@ -169,6 +188,33 @@ add_library(cutefish-shell-bar-items STATIC
     src/shell/menubar/status_icon.h
 )
 target_link_libraries(cutefish-shell-bar-items PUBLIC cutefish-shell cutefish-shell-menubar)
+
+add_library(cutefish-shell-island STATIC
+    src/shell/island/activity.cpp
+    src/shell/island/activity.h
+    src/shell/island/island_layout.cpp
+    src/shell/island/island_layout.h
+)
+target_link_libraries(cutefish-shell-island PUBLIC cutefish-shell)
+target_link_libraries(cutefish-compositor PRIVATE cutefish-shell-island)
+
+add_library(cutefish-shell-island-sources STATIC
+    src/shell/island/activity_sources.cpp
+    src/shell/island/activity_sources.h
+)
+target_link_libraries(cutefish-shell-island-sources PUBLIC cutefish-shell-island cutefish-shell-menubar)
+target_link_libraries(cutefish-compositor PRIVATE cutefish-shell-island-sources)
+
+add_library(cutefish-shell-island-view STATIC
+    src/shell/island/island_art.h
+    src/shell/island/island_popup.cpp
+    src/shell/island/island_popup.h
+    src/shell/island/island_view.cpp
+    src/shell/island/island_view.h
+)
+target_link_libraries(cutefish-shell-island-view PUBLIC cutefish-shell cutefish-shell-island)
+target_link_libraries(cutefish-compositor PRIVATE cutefish-shell-island-view)
+
 find_package(CutefishClients REQUIRED COMPONENTS appearance)
 add_library(cutefish-shell-menubar-view STATIC
     src/shell/menubar/menu_popup.cpp
@@ -187,6 +233,6 @@ add_library(cutefish-shell-menubar-view STATIC
     src/shell/menubar/system_tray_view.h
 )
 target_link_libraries(cutefish-shell-menubar-view PUBLIC cutefish-shell cutefish-shell-bar-items
-    cutefish-shell-menubar cutefish-shell-wallpaper Cutefish::AudioClient)
+    cutefish-shell-menubar cutefish-shell-island-view cutefish-shell-wallpaper Cutefish::AudioClient)
 target_link_libraries(cutefish-compositor PRIVATE cutefish-shell-menubar-view)
 include(src/shell/menubar/app_menus.cmake)

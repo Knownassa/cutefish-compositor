@@ -99,12 +99,14 @@ protected:
     void pointerAt(const base::PointF &location) { seat.onPointerMotion(input::Timestamp(), location); }
 
     ShellSurface *mapApp(const std::string &applicationId, const base::Size &size,
-                         Recorder **recorderOut = nullptr)
+                         Recorder **recorderOut = nullptr, const std::string &restoreId = {})
     {
         Recorder *recorder = nullptr;
         ShellSurface *shell = makeShell(&recorder);
         shell->setToplevel();
         shell->setApplicationId(applicationId);
+        if (!restoreId.empty())
+            shell->rootSurface()->setRestoreId(restoreId);
         shell->rootSurface()->commit();
         EXPECT_TRUE(shell->acknowledgeConfigure(recorder->serials.back()));
         attach(shell->rootSurface(), size);
@@ -471,4 +473,136 @@ TEST_F(MultiDisplayShellSurfaceTest, WindowsStayOnTheirDisplayWhenThePrimaryChan
              {{displayId("a"), displayId("b"), display::LayoutEdge::Left, 0}}}));
     EXPECT_EQ(base::Rect(-900, 100, 400, 300), onPrimary->window()->bounds());
     EXPECT_EQ(base::Rect(100, 200, 200, 100), onSecondary->window()->bounds());
+}
+
+TEST_F(MultiDisplayShellSurfaceTest, ARecordedLaunchOnAnotherDisplayWinsOverTheActiveWindow)
+{
+    pointerAt(base::PointF(100, 100));
+    ShellSurface *active = mapApp("terminal", base::Size(200, 100));
+    active->window()->setBounds(base::Rect(1100, 200, 200, 100));
+    ASSERT_TRUE(active->window()->isActive());
+    ASSERT_EQ(kSecondary, manager.outputBoundsFor(active->window()));
+
+    manager.recordLaunch("files", "files-token", "Cutefish-a");
+    ShellSurface *launched = mapApp("files", base::Size(400, 300));
+    EXPECT_TRUE(kPrimaryWorkArea.contains(launched->window()->bounds()));
+}
+
+TEST_F(MultiDisplayShellSurfaceTest, WithoutARecordANewWindowStillFollowsTheActiveDisplay)
+{
+    pointerAt(base::PointF(100, 100));
+    ShellSurface *active = mapApp("terminal", base::Size(200, 100));
+    active->window()->setBounds(base::Rect(1100, 200, 200, 100));
+    ASSERT_TRUE(active->window()->isActive());
+
+    ShellSurface *launched = mapApp("files", base::Size(400, 300));
+    EXPECT_TRUE(kSecondaryWorkArea.contains(launched->window()->bounds()));
+}
+
+TEST_F(MultiDisplayShellSurfaceTest, ExpiredAndRemovedDisplayRecordsAreIgnored)
+{
+    pointerAt(base::PointF(100, 100));
+    ShellSurface *active = mapApp("terminal", base::Size(200, 100));
+    active->window()->setBounds(base::Rect(1100, 200, 200, 100));
+    ASSERT_TRUE(active->window()->isActive());
+
+    manager.recordLaunch("expired",
+                         "expired-token",
+                         "Cutefish-a",
+                         std::chrono::steady_clock::now() - std::chrono::seconds(1));
+    ShellSurface *expired = mapApp("expired", base::Size(300, 200));
+    EXPECT_TRUE(kSecondaryWorkArea.contains(expired->window()->bounds()));
+
+    manager.recordLaunch("files", "files-token", "Cutefish-b");
+    ASSERT_TRUE(displays.installApplied(
+            {"instance", 1, 2, {}, {logicalDisplay("a", kPrimary, true)}, {}}));
+    ShellSurface *gone = mapApp("files", base::Size(400, 300));
+    EXPECT_TRUE(kPrimaryWorkArea.contains(gone->window()->bounds()));
+}
+
+TEST_F(MultiDisplayShellSurfaceTest, DifferentAppsLaunchOnDifferentDisplaysInReverseMapOrder)
+{
+    pointerAt(base::PointF(100, 100));
+    ShellSurface *active = mapApp("other", base::Size(200, 100));
+    active->window()->setBounds(base::Rect(1100, 200, 200, 100));
+    ASSERT_TRUE(active->window()->isActive());
+
+    manager.recordLaunch("files", "files-token", "Cutefish-a");
+    manager.recordLaunch("terminal.desktop", "terminal-token", "Cutefish-b");
+    ShellSurface *terminal = mapApp("terminal", base::Size(300, 200));
+    EXPECT_TRUE(kSecondaryWorkArea.contains(terminal->window()->bounds()));
+    ShellSurface *files = mapApp("files", base::Size(400, 300));
+    EXPECT_TRUE(kPrimaryWorkArea.contains(files->window()->bounds()));
+}
+
+TEST_F(MultiDisplayShellSurfaceTest, ALaunchRecordIsUsedOnce)
+{
+    pointerAt(base::PointF(100, 100));
+    ShellSurface *active = mapApp("terminal", base::Size(200, 100));
+    active->window()->setBounds(base::Rect(1100, 200, 200, 100));
+    ASSERT_TRUE(active->window()->isActive());
+
+    manager.recordLaunch("files", "files-token", "Cutefish-a");
+    ShellSurface *first = mapApp("files", base::Size(400, 300));
+    ASSERT_TRUE(kPrimaryWorkArea.contains(first->window()->bounds()));
+
+    manager.activation()->activate(active->window());
+    ASSERT_TRUE(active->window()->isActive());
+    ShellSurface *second = mapApp("files", base::Size(400, 300));
+    EXPECT_TRUE(kSecondaryWorkArea.contains(second->window()->bounds()));
+}
+
+TEST_F(MultiDisplayShellSurfaceTest, ALaunchFromAnotherDisplayMovesARememberedPosition)
+{
+    pointerAt(base::PointF(100, 100));
+    ShellSurface *first = mapApp("files", base::Size(400, 300), nullptr, "main");
+    first->window()->setBounds(base::Rect(1200, 200, 400, 300));
+    ShellSurface *active = mapApp("terminal", base::Size(200, 100));
+    active->window()->setBounds(base::Rect(1100, 200, 200, 100));
+    takeShell(first).reset();
+    ASSERT_TRUE(active->window()->isActive());
+
+    manager.recordLaunch("files", "files-token", "Cutefish-a");
+    ShellSurface *launched = mapApp("files", base::Size(400, 300), nullptr, "main");
+    EXPECT_EQ(base::Rect(200, 200, 400, 300), launched->window()->bounds());
+}
+
+TEST_F(MultiDisplayShellSurfaceTest, ALaunchTokenMatchesBeforeTheAppIdArrives)
+{
+    pointerAt(base::PointF(100, 100));
+    ShellSurface *active = mapApp("terminal", base::Size(200, 100));
+    active->window()->setBounds(base::Rect(1100, 200, 200, 100));
+    ASSERT_TRUE(active->window()->isActive());
+
+    manager.recordLaunch("files", "files-token", "Cutefish-a");
+    Recorder *recorder = nullptr;
+    ShellSurface *shell = makeShell(&recorder);
+    shell->rootSurface()->setActivationToken("files-token");
+    shell->setToplevel();
+    shell->rootSurface()->commit();
+    ASSERT_TRUE(shell->acknowledgeConfigure(recorder->serials.back()));
+    attach(shell->rootSurface(), base::Size(400, 300));
+    shell->rootSurface()->commit();
+    compositor.updateTextures(renderer);
+    EXPECT_TRUE(kPrimaryWorkArea.contains(shell->window()->bounds()));
+}
+
+TEST_F(MultiDisplayShellSurfaceTest, ALaunchRecordIsUsedWhenTheAppIdArrivesAfterTheFirstCommit)
+{
+    pointerAt(base::PointF(100, 100));
+    ShellSurface *active = mapApp("terminal", base::Size(200, 100));
+    active->window()->setBounds(base::Rect(1100, 200, 200, 100));
+    ASSERT_TRUE(active->window()->isActive());
+
+    manager.recordLaunch("files", "files-token", "Cutefish-a");
+    Recorder *recorder = nullptr;
+    ShellSurface *shell = makeShell(&recorder);
+    shell->setToplevel();
+    shell->rootSurface()->commit();
+    ASSERT_TRUE(shell->acknowledgeConfigure(recorder->serials.back()));
+    shell->setApplicationId("files");
+    attach(shell->rootSurface(), base::Size(400, 300));
+    shell->rootSurface()->commit();
+    compositor.updateTextures(renderer);
+    EXPECT_TRUE(kPrimaryWorkArea.contains(shell->window()->bounds()));
 }

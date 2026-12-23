@@ -8,6 +8,7 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdarg>
 #include <cstdio>
 #include <filesystem>
@@ -63,7 +64,9 @@
 #include "shell/common/task_manager.h"
 #include "shell/controlcenter/control_center.h"
 #include "shell/dock/dock.h"
+#include "shell/island/activity_sources.h"
 #include "shell/dock/dock_window.h"
+#include "shell/emoji/emoji_picker.h"
 #include "shell/notresponding/not_responding_sheets.h"
 #include "shell/notification/notification_ui.h"
 #include "shell/notification/notifications.h"
@@ -768,6 +771,9 @@ void CompositorShell::initShell()
     environment.shortcutMatcher = [this](uint32_t keysym, uint32_t modifiers, uint32_t evdevCode) {
         return shortcutMatcher(keysym, modifiers, evdevCode);
     };
+    environment.commitText = [this](const std::string &text) {
+        return m_globals && m_globals->inputMethod() && m_globals->inputMethod()->commitText(text);
+    };
     m_shell = std::make_unique<shell::Shell>(environment);
     if (m_acceleratorFilter) {
         m_acceleratorFilter->onKeyPressed = [this](const accelerators::Accelerator &accelerator) {
@@ -795,6 +801,7 @@ void CompositorShell::initShell()
     auto *dockWindow = m_shell->addComponent(std::make_unique<shell::DockWindow>(m_shell.get(), std::move(dock)));
     auto *clipboard = m_shell->addComponent(std::make_unique<shell::ClipboardPicker>(
             m_shell.get(), std::make_unique<shell::ClipboardHistory>(environment.bus, *m_seat.selection())));
+    auto *emojiPicker = m_shell->addComponent(std::make_unique<shell::EmojiPicker>(m_shell.get()));
     m_shell->addComponent(std::make_unique<shell::NotRespondingSheets>(m_shell.get()));
     auto *screenshot = m_shell->addComponent(std::make_unique<shell::ScreenCapture>(
             m_shell.get(), screenCaptureServices(dockWindow, wallpaper)));
@@ -813,6 +820,7 @@ void CompositorShell::initShell()
     dockService->minimizedWindows().hideLaunchpad = [launchpadService] { launchpadService->hide(); };
     if (m_acceleratorDelegate) {
         m_acceleratorDelegate->launchpadToggle = [launchpadService] { launchpadService->toggle(); };
+        m_acceleratorDelegate->emojiPickerToggle = [emojiPicker] { emojiPicker->toggle(); };
         m_acceleratorDelegate->launchCommand = [launcher = &m_shell->launcher()](
                                                        const std::vector<std::string> &command) {
             launcher->launchCommand(command, {}, {});
@@ -836,10 +844,21 @@ void CompositorShell::initShell()
                 [bar](bool active) { bar->setAgentControl(active); });
     }
     bar->setAppMenus(std::make_unique<shell::AppMenusView>(m_shell.get(), bar->appMenusHost()));
-    bar->setRecording(screenshot->isRecording());
     bar->onStopRecording = [screenshot] { screenshot->stopRecording(); };
-    m_shellSubscriptions.push_back(screenshot->recordingChanged.connect(
-            [bar, screenshot] { bar->setRecording(screenshot->isRecording()); }));
+    m_activities = std::make_unique<shell::ActivitySources>(bar->activities());
+    m_activities->setRecordingStop([screenshot] { screenshot->stopRecording(); });
+    m_activities->followDevices(bar->deviceUsage());
+    m_activities->followMedia(bar->menuBar().mpris());
+    const auto updateRecording = [bar, screenshot, activities = m_activities.get()] {
+        const bool recording = screenshot->isRecording();
+        const std::chrono::system_clock::time_point started = screenshot->recordingStartedAt();
+        const bool startedRecording = recording && started != std::chrono::system_clock::time_point {};
+        activities->setRecording(startedRecording, started, screenshot->recordingMicrophone(),
+                                 screenshot->recordingTarget());
+        bar->setRecording(recording);
+    };
+    m_shellSubscriptions.push_back(screenshot->recordingChanged.connect(updateRecording));
+    updateRecording();
     auto *controlCenter = m_shell->addComponent(
             shell::ControlCenter::create(m_shell.get(), bar->menuBar(), &notifications->notifications().settings()));
     bar->addPanels(controlCenter);
@@ -862,6 +881,7 @@ void CompositorShell::initShell()
         osd->registerService();
         dockService->registerService();
         clipboard->history().registerService();
+        emojiPicker->registerService();
         screenshot->registerService();
         secrets->start();
         notifications->registerServices();
@@ -1453,6 +1473,7 @@ CompositorShell::~CompositorShell()
     // textures before the renderer.
     m_secureScene.setPictureLoader({});
     m_wallpaper = nullptr;
+    m_activities.reset();
     m_shell.reset();
     m_windowCycle.reset();
     m_inputManager.setGestureFilter(nullptr);

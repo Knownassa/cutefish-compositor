@@ -37,6 +37,7 @@ public:
 
     void closeMenu() override { close(); }
     void barChanged() override;
+    double contentWidth() const override { return m_contentWidth; }
 
     void open(int index, bool keyboard = false);
     void close();
@@ -72,6 +73,7 @@ private:
     bool m_switching = false;
     // The entry lit while its key equivalent is held, or -1.
     int m_flashIndex = -1;
+    double m_contentWidth = 0;
     std::vector<base::Subscription> m_subscriptions;
 };
 

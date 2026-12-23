@@ -13,6 +13,7 @@
 #include "wayland/resource_reference.h"
 #include "wayland/serial_tracker.h"
 #include "wayland/server_util.h"
+#include "wm/launch_placement.h"
 #include "wm/window.h"
 #include "wm/window_manager.h"
 #include "wm/window_state.h"
@@ -21,7 +22,7 @@ namespace cutefish::wayland {
 namespace {
 
 constexpr size_t kMaxTokens = 128;
-constexpr auto kTokenLifetime = std::chrono::seconds(10);
+constexpr auto kTokenLifetime = wm::kActivationTokenLifetime;
 
 struct TokenRequest {
     WaylandXdgActivation *activation;
@@ -215,7 +216,10 @@ void WaylandXdgActivation::activate(const char *token, compositor::Surface *surf
         return;
     const auto deadline = it->second;
     m_tokens.erase(it);
-    if (!surface || activateMapped(surface) || m_pending.size() >= kMaxTokens)
+    if (!surface)
+        return;
+    surface->setActivationToken(token);
+    if (activateMapped(surface) || m_pending.size() >= kMaxTokens)
         return;
     m_pending[surface] = deadline;
     surface->addSurfaceObserver(this);

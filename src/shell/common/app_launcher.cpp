@@ -16,9 +16,11 @@ namespace cutefish::shell {
 // timeout.
 static constexpr std::chrono::seconds kRuntimeTimeout(5);
 
-ApplicationLauncher::ApplicationLauncher(base::dbus::Connection *bus, TokenSource createToken)
+ApplicationLauncher::ApplicationLauncher(base::dbus::Connection *bus, TokenSource createToken,
+                                         LaunchRecorder recordLaunch)
     : m_runtime(bus, "org.cutefish.AppRuntime", "/AppRuntime", "org.cutefish.AppRuntime")
     , m_createToken(std::move(createToken))
+    , m_recordLaunch(std::move(recordLaunch))
 {
     m_runtime.setTimeout(kRuntimeTimeout);
 }
@@ -26,6 +28,14 @@ ApplicationLauncher::ApplicationLauncher(base::dbus::Connection *bus, TokenSourc
 std::string ApplicationLauncher::newToken() const
 {
     return m_createToken ? m_createToken() : std::string();
+}
+
+std::string ApplicationLauncher::startToken(const std::string &appId, const std::string &outputName)
+{
+    std::string token = newToken();
+    if (m_recordLaunch)
+        m_recordLaunch(appId, token, outputName);
+    return token;
 }
 
 static bool startHere(const std::vector<std::string> &command, const std::string &workingDirectory,
@@ -49,34 +59,36 @@ void ApplicationLauncher::openUri(const std::string &uri)
 }
 
 void ApplicationLauncher::launch(const base::DesktopEntry &entry, const std::vector<std::string> &arguments,
-                                 Done done)
+                                 Done done, const std::string &outputName)
 {
     const std::vector<std::string> command = entry.commandForArguments(arguments);
     const std::string workingDirectory = entry.workingDirectory;
     const std::string id = entry.id;
     if (!m_runtime.isValid() || id.empty()) {
-        launchCommand(command, workingDirectory, id, std::move(done));
+        launchCommand(command, workingDirectory, id, std::move(done), outputName);
         return;
     }
 
     m_calls.track([&](std::function<void()> finished) {
         return m_runtime.callAsync(
                 "launchApplication",
-                [this, command, workingDirectory, id, done, finished](const base::dbus::Reply &reply) {
+                [this, command, workingDirectory, id, done, outputName,
+                 finished](const base::dbus::Reply &reply) {
                     if (reply.value<uint32_t>().value_or(0) != 0) {
                         if (done)
                             done(true);
                     } else {
-                        launchCommand(command, workingDirectory, id, done);
+                        launchCommand(command, workingDirectory, id, done, outputName);
                     }
                     finished();
                 },
-                id, arguments, newToken());
+                id, arguments, startToken(id, outputName));
     });
 }
 
 void ApplicationLauncher::launchCommand(const std::vector<std::string> &command,
-                                        const std::string &workingDirectory, const std::string &appId, Done done)
+                                        const std::string &workingDirectory, const std::string &appId,
+                                        Done done, const std::string &outputName)
 {
     if (command.empty() || command.front().empty()) {
         if (done)
@@ -84,7 +96,7 @@ void ApplicationLauncher::launchCommand(const std::vector<std::string> &command,
         return;
     }
     if (!m_runtime.isValid()) {
-        const bool started = startHere(command, workingDirectory, newToken());
+        const bool started = startHere(command, workingDirectory, startToken(appId, outputName));
         if (done)
             done(started);
         return;
@@ -93,14 +105,16 @@ void ApplicationLauncher::launchCommand(const std::vector<std::string> &command,
     m_calls.track([&](std::function<void()> finished) {
         return m_runtime.callAsync(
                 "launchCommand",
-                [this, command, workingDirectory, done, finished](const base::dbus::Reply &reply) {
+                [this, command, workingDirectory, appId, outputName,
+                 done, finished](const base::dbus::Reply &reply) {
                     const bool started = reply.value<uint32_t>().value_or(0) != 0
-                                         || startHere(command, workingDirectory, newToken());
+                                         || startHere(command, workingDirectory,
+                                                      startToken(appId, outputName));
                     if (done)
                         done(started);
                     finished();
                 },
-                appId, command, workingDirectory, newToken());
+                appId, command, workingDirectory, startToken(appId, outputName));
     });
 }
 

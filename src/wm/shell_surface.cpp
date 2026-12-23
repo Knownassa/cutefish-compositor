@@ -174,6 +174,7 @@ void ShellSurface::clearRole()
     resetConfigureState();
     m_initialStateType = WindowStateType::Normal;
     m_initialOutput = base::Rect();
+    m_launchOutput = false;
 }
 
 Window *ShellSurface::ownerWindow() const
@@ -505,7 +506,12 @@ void ShellSurface::onSurfaceCommit(compositor::Surface *surface)
             // xdg-shell: the first commit has no buffer and asks for the initial configure.
             if (!m_initialConfigureSent) {
                 m_initialConfigureSent = true;
-                m_initialOutput = isPositionManaged() ? m_manager->outputForNewWindow() : base::Rect();
+                if (isPositionManaged()) {
+                    if (!takeLaunchOutput())
+                        m_initialOutput = m_manager->outputForNewWindow();
+                } else {
+                    m_initialOutput = base::Rect();
+                }
                 configure();
             }
             return;
@@ -792,8 +798,27 @@ void ShellSurface::applyCommittedState(const CommittedState &state)
     updateSizeConstraints();
 }
 
+bool ShellSurface::takeLaunchOutput()
+{
+    if (!m_surface || m_launchOutput)
+        return m_launchOutput;
+    const std::optional<base::Rect> output =
+            m_manager->takeLaunchOutput(m_applicationId, m_surface->activationToken());
+    if (!output)
+        return false;
+    m_initialOutput = *output;
+    m_launchOutput = true;
+    return true;
+}
+
 void ShellSurface::mapToplevel()
 {
+    if (isPositionManaged()) {
+        // An app id or token that arrived after the first commit can still
+        // pick its display; this is before the window exists or is visible.
+        if (!takeLaunchOutput() && m_initialOutput.isEmpty())
+            m_initialOutput = m_manager->outputForNewWindow();
+    }
     const base::Rect visible = visibleBounds();
     WindowInit init;
     init.requestedSize = visible.size();
@@ -807,6 +832,7 @@ void ShellSurface::mapToplevel()
     init.positionManaged = isPositionManaged();
     init.modal = m_modal;
     init.output = isPositionManaged() ? m_initialOutput : base::Rect();
+    init.launchOutput = isPositionManaged() && m_launchOutput;
     m_window = m_manager->createWindow(m_surface, init);
     if (!m_fullscreenOutputName.empty())
         m_manager->setWindowOutput(m_window, m_fullscreenOutputName);

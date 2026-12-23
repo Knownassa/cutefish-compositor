@@ -277,6 +277,11 @@ bool ScreenCapture::isRecording() const
     return m_recording->isRunning();
 }
 
+std::chrono::system_clock::time_point ScreenCapture::recordingStartedAt() const
+{
+    return m_recording->startedAt();
+}
+
 CaptureOverlay *ScreenCapture::overlay(const std::string &output) const
 {
     for (const auto &overlay : m_overlays) {
@@ -859,6 +864,19 @@ void ScreenCapture::startRecording(const Target &target)
     recording.window = target.window;
     recording.cursor = m_settings->recordPointer();
     recording.microphone = m_settings->microphone();
+    m_recordingMicrophone = !recording.microphone.empty();
+    if (target.window)
+        m_recordingTarget = tr("Window");
+    else if (target.desktop)
+        m_recordingTarget = tr("Desktop");
+    else if (target.dock)
+        m_recordingTarget = tr("Dock");
+    else if (!target.region.isEmpty())
+        m_recordingTarget = tr("Selected area");
+    else if (target.outputs.size() > 1)
+        m_recordingTarget = tr("All displays");
+    else
+        m_recordingTarget = tr("Screen");
     const std::string folder = m_settings->videoFolder();
     const std::string stem = "Screen Recording " + timestamp();
     m_recordingStarting = true;

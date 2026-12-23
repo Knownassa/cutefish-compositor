@@ -93,7 +93,7 @@ public:
     // -1 for none.
     int desktopRow(const std::string &desktopFile);
 
-    void clicked(const std::string &id);
+    void clicked(const std::string &id, const std::string &outputName = {});
     void raiseWindow(const std::string &id);
     void activateWindow(uint64_t window);
     struct WindowInfo {
@@ -104,13 +104,14 @@ public:
     std::vector<WindowInfo> windows(const std::string &id) const;
     std::shared_ptr<compositor::MenuModel> dockMenu(const std::string &id) const;
 
-    bool openNewInstance(const std::string &id);
+    bool openNewInstance(const std::string &id, const std::string &outputName = {});
     // Whether the item's application opens files of every one of the types,
     // by the types its desktop entry lists and their subtypes.
     bool opensFiles(const std::string &id, const std::vector<std::string> &mimeTypes) const;
     // Opens the files with the item's application, as dropping them on its
     // icon does.
-    bool openFiles(const std::string &id, const std::vector<std::string> &paths);
+    bool openFiles(const std::string &id, const std::vector<std::string> &paths,
+                   const std::string &outputName = {});
     void quit(const std::string &id);
     void pin(const std::string &id);
     void unPin(const std::string &id);

@@ -259,6 +259,11 @@ void AppMenusView::layout()
         entry->setGeometry({x, 0, width, height});
         x += width;
     }
+    if (m_contentWidth != x) {
+        m_contentWidth = x;
+        if (m_host.contentWidthChanged)
+            m_host.contentWidthChanged();
+    }
 }
 
 void AppMenusView::open(int index, bool keyboard)

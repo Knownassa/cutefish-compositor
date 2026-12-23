@@ -21,6 +21,8 @@
 #include "core/main_loop.h"
 #include "cutefish/powerprofiles/power_profiles.h"
 #include "shell/shell_window.h"
+#include "shell/island/island_layout.h"
+#include "shell/island/island_view.h"
 #include "shell/menubar/clock_format.h"
 #include "shell/menubar/device_usage.h"
 #include "shell/menubar/menu_bar_backdrop.h"
@@ -80,6 +82,7 @@ protected:
         if (m_bar->m_statusItems)
             m_bar->m_statusItems->placeItems();
         m_bar->updatePlateBlur();
+        m_bar->layoutIsland();
     }
 
 private:
@@ -187,6 +190,12 @@ MenuBarWindow::MenuBarWindow(Shell *shell, std::unique_ptr<MenuBar> menuBar)
     m_clock->onPreferredWidthChanged = [this] { layoutRow(); };
 
     m_window->setContentView(std::move(root));
+
+    m_islandLayer = m_window->window()->overlay()->addChild<ui::View>();
+    m_islandLayer->setName("island-layer");
+    m_island = m_islandLayer->addChild<IslandView>(m_shell, m_activities);
+    m_island->onLayoutChanged = [this] { layoutIsland(); };
+    m_island->setVisible(false);
 
     m_clockFd = timerfd_create(CLOCK_REALTIME, TFD_CLOEXEC | TFD_NONBLOCK);
     if (m_clockFd >= 0) {
@@ -334,6 +343,8 @@ void MenuBarWindow::updateLook()
     for (StatusIcon *icon : {m_volume, m_bluetooth, m_network, m_battery, m_control})
         icon->updateLook();
     m_clock->updateLook();
+    if (m_island)
+        m_island->updateLook();
     m_recording->updateLook();
     m_agentControl->updateLook();
 }
@@ -454,8 +465,8 @@ void MenuBarWindow::setDeviceUsage(std::unique_ptr<DeviceUsage> usage)
 
 void MenuBarWindow::setRecording(bool recording)
 {
-    m_recording->setVisible(recording);
-    layoutRow();
+    m_recordingActive = recording;
+    layoutIsland();
 }
 
 void MenuBarWindow::setAgentControl(bool active)
@@ -485,6 +496,40 @@ void MenuBarWindow::layoutRow()
         preferred(icon, icon->preferredWidth());
     preferred(m_clock, m_clock->preferredWidth());
     m_root->requestLayout();
+}
+
+void MenuBarWindow::layoutIsland()
+{
+    if (!m_island || !m_root || !m_window || m_layingOutIsland)
+        return;
+    m_layingOutIsland = true;
+    const double barWidth = double(m_window->geometry().width());
+    const double gapStart = m_appMenus ? m_appMenus->contentWidth() : 0;
+    double gapEnd = barWidth;
+    for (const auto &child : m_root->children()) {
+        ui::View *view = child.get();
+        if (view == m_menuSlot || view == m_recording || !view->isVisible())
+            continue;
+        gapEnd = std::min(gapEnd, view->geometry().x);
+    }
+    const IslandLayout layout = islandLayout(barWidth, kHeight, gapStart, gapEnd, m_island->desiredWidth(),
+                                             IslandView::kIconSize);
+    const bool showStop = stopItemVisible(m_recordingActive, layout)
+            || (m_recordingActive && !m_island->recording());
+    if (m_recording->isVisible() != showStop) {
+        m_recording->setVisible(showStop);
+        layoutRow();
+    }
+    m_island->setIconOnly(layout.iconOnly);
+    if (layout.visible()) {
+        m_island->setGeometry(layout.rect);
+        m_island->setVisible(true);
+    } else {
+        m_island->setVisible(false);
+        m_island->setGeometry({});
+    }
+    m_island->updateTimer();
+    m_layingOutIsland = false;
 }
 
 void MenuBarWindow::updateClock()
@@ -667,6 +712,8 @@ void MenuBarWindow::closeControlMenu()
 
 void MenuBarWindow::closePopups()
 {
+    if (m_island)
+        m_island->collapse();
     if (m_levelPopup)
         m_levelPopup->dismiss();
     closePanels();
@@ -686,6 +733,7 @@ MenuBarAppMenusHost MenuBarWindow::appMenusHost()
         closeControlMenu();
     };
     host.closeTrayMenu = [this] { m_tray->closeMenu(); };
+    host.contentWidthChanged = [this] { layoutIsland(); };
     host.availableGeometry = [this] { return availableGeometry(); };
     return host;
 }
@@ -699,12 +747,15 @@ void MenuBarWindow::setAppMenus(std::unique_ptr<MenuBarAppMenus> appMenus)
         core::mainLoop()->post([retired] {});
         m_appMenus = nullptr;
     }
-    if (!appMenus)
+    if (!appMenus) {
+        layoutIsland();
         return;
+    }
     m_appMenus = appMenus.get();
     m_menuSlot->addChild(std::move(appMenus));
     m_appMenus->barChanged();
     m_menuSlot->requestLayout();
+    layoutIsland();
 }
 
 ui::RectF MenuBarWindow::availableGeometry() const

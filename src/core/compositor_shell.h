@@ -95,6 +95,7 @@ class HotCornerSettings;
 } // namespace accelerators
 
 namespace shell {
+class ActivitySources;
 class DockWindow;
 class Wallpaper;
 class Shell;
@@ -282,6 +283,7 @@ private:
     std::unique_ptr<switcher::SwitcherView> m_switcherView;
     // None in the greeter.
     std::unique_ptr<shell::Shell> m_shell;
+    std::unique_ptr<shell::ActivitySources> m_activities;
     shell::Wallpaper *m_wallpaper = nullptr;
     std::unique_ptr<accelerators::AcceleratorConfiguration> m_acceleratorConfiguration;
     std::unique_ptr<accelerators::DBusAcceleratorDelegate> m_acceleratorDelegate;

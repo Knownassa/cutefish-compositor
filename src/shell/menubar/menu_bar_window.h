@@ -12,6 +12,7 @@
 
 #include "base/geometry.h"
 #include "base/signal.h"
+#include "shell/island/activity.h"
 #include "shell/shell.h"
 #include "shell/menubar/bar_item.h"
 #include "shell/menubar/menu_bar.h"
@@ -26,6 +27,7 @@ namespace cutefish::shell {
 
 class ClockItem;
 class DeviceUsage;
+class IslandView;
 class VpnNotifier;
 class ShellWindow;
 class MenuBarBackdrop;
@@ -49,6 +51,8 @@ public:
     void setWallpaper(Wallpaper *wallpaper);
     DeviceUsage *deviceUsage() const { return m_deviceUsage.get(); }
     void setDeviceUsage(std::unique_ptr<DeviceUsage> usage);
+    ActivityModel &activities() { return m_activities; }
+    IslandView *island() const { return m_island; }
     VpnNotifier &vpnNotifier() { return *m_vpnNotifier; }
     ShellWindow *window() const { return m_window.get(); }
 
@@ -99,6 +103,7 @@ private:
     void updateIndicators();
     void updateBattery();
     void layoutRow();
+    void layoutIsland();
     void armClock();
     void toggleControlMenu(StatusIcon *icon, MenuBar::Control control);
     void closeControlMenu();
@@ -116,10 +121,15 @@ private:
     std::unique_ptr<DeviceUsage> m_deviceUsage;
     std::unique_ptr<VpnNotifier> m_vpnNotifier;
     base::Subscription m_deviceUsageChanged;
+    ActivityModel m_activities;
     std::unique_ptr<ShellWindow> m_window;
     Root *m_root = nullptr;
     ui::View *m_menuSlot = nullptr;
+    ui::View *m_islandLayer = nullptr;
+    IslandView *m_island = nullptr;
     MenuBarAppMenus *m_appMenus = nullptr;
+    bool m_recordingActive = false;
+    bool m_layingOutIsland = false;
     StopItem *m_recording = nullptr;
     StopItem *m_agentControl = nullptr;
     StatusItemsView *m_statusItems = nullptr;

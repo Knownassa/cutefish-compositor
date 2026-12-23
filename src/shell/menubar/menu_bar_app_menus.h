@@ -20,6 +20,7 @@ struct MenuBarAppMenusHost {
     MenuBar *menuBar = nullptr;
     std::function<void()> closePanels;
     std::function<void()> closeTrayMenu;
+    std::function<void()> contentWidthChanged;
     // In the bar window's coordinates.
     std::function<ui::RectF()> availableGeometry;
 };
@@ -29,6 +30,8 @@ class MenuBarAppMenus : public ui::View
 public:
     virtual void closeMenu() = 0;
     virtual void barChanged() = 0;
+    // How far the entries reach from the bar's left edge; none while empty.
+    virtual double contentWidth() const = 0;
 };
 
 } // namespace cutefish::shell

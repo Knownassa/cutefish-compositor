@@ -83,6 +83,8 @@ struct ShellEnvironment {
     // press that can be nobody's. Null where there is no keyboard.
     using ShortcutMatcher = std::function<bool(const std::string &key, uint32_t modifiers)>;
     std::function<ShortcutMatcher(uint32_t keysym, uint32_t modifiers, uint32_t evdevCode)> shortcutMatcher;
+    // Commits text to the focused text field; false when there is none.
+    std::function<bool(const std::string &text)> commitText;
 };
 
 // Created by CompositorShell outside the greeter.
@@ -125,6 +127,11 @@ public:
     base::Signal<uint32_t, uint32_t, uint32_t> keyPressed;
     base::Signal<uint32_t> keyReleased;
     display::DisplayManager *displayManager() const;
+
+    bool commitText(const std::string &text) const
+    {
+        return m_environment.commitText && m_environment.commitText(text);
+    }
 
     ShellInput *input() const { return m_input.get(); }
     ShellHost *host() const { return m_host.get(); }

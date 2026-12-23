@@ -248,6 +248,11 @@ void toggleClipboardHistory(const CommandContext &context)
     context.delegate->toggleClipboardHistory();
 }
 
+void toggleEmojiPicker(const CommandContext &context)
+{
+    context.delegate->toggleEmojiPicker();
+}
+
 void mediaPlayPause(const CommandContext &context)
 {
     context.delegate->mediaPlayPause();

@@ -1651,6 +1651,13 @@ void Xwm::present(X11Window &w)
     };
     w.surface->setHidden(false);
     applyHints(w);
+    if (!init.transientParent) {
+        if (const std::optional<base::Rect> output =
+                    m_manager->takeLaunchOutput(init.applicationId, {})) {
+            init.output = *output;
+            init.launchOutput = true;
+        }
+    }
     if (usePositionHint) {
         const wm::Insets frameInsets = w.decorated && m_manager->frameProvider()
                 ? m_manager->frameProvider()->defaultExtents()

@@ -253,7 +253,7 @@ int DockModel::desktopRow(const std::string &desktopFile)
     return rowOf(item);
 }
 
-void DockModel::clicked(const std::string &id)
+void DockModel::clicked(const std::string &id, const std::string &outputName)
 {
     DockItem *item = findById(id);
     if (!item)
@@ -263,7 +263,7 @@ void DockModel::clicked(const std::string &id)
         hideLaunchpad();
 
     if (item->windows.empty()) {
-        openNewInstance(item->id);
+        openNewInstance(item->id, outputName);
     } else if (unhide(item)) {
         if (item->currentActive >= item->windows.size())
             item->currentActive = 0;
@@ -342,7 +342,7 @@ bool DockModel::unhide(DockItem *item)
     return wasHidden;
 }
 
-bool DockModel::openNewInstance(const std::string &id)
+bool DockModel::openNewInstance(const std::string &id, const std::string &outputName)
 {
     DockItem *item = findById(id);
     if (!item)
@@ -363,11 +363,11 @@ bool DockModel::openNewInstance(const std::string &id)
     if (!entry && item->missing) {
         base::DesktopEntry bundle;
         bundle.id = item->desktopPath;
-        m_launcher.launch(bundle);
+        m_launcher.launch(bundle, {}, {}, outputName);
     } else if (entry && entry->bundle && entry->exec.empty()) {
         ApplicationLauncher::openInFileManager(entry->path);
     } else if (entry) {
-        m_launcher.launch(*entry);
+        m_launcher.launch(*entry, {}, {}, outputName);
     } else {
         return false;
     }
@@ -479,7 +479,8 @@ bool DockModel::opensFiles(const std::string &id, const std::vector<std::string>
     return std::ranges::all_of(mimeTypes, [&](const std::string &type) { return listsType(entry->mimeTypes, type); });
 }
 
-bool DockModel::openFiles(const std::string &id, const std::vector<std::string> &paths)
+bool DockModel::openFiles(const std::string &id, const std::vector<std::string> &paths,
+                          const std::string &outputName)
 {
     const DockItem *item = findById(id);
     const DesktopEntryPtr entry = item ? m_applications.byId(item->id) : nullptr;
@@ -487,7 +488,7 @@ bool DockModel::openFiles(const std::string &id, const std::vector<std::string> 
         return false;
     if (hideLaunchpad)
         hideLaunchpad();
-    m_launcher.launch(*entry, paths);
+    m_launcher.launch(*entry, paths, {}, outputName);
     return true;
 }
 

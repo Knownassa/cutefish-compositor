@@ -37,6 +37,10 @@ LaunchpadWindow::LaunchpadWindow(Shell *shell, std::unique_ptr<Launchpad> launch
     m_launchpad->showWindow = [this] { showWindow(); };
     m_launchpad->hideWindow = [this] { hideWindow(); };
     LaunchpadModel &model = m_launchpad->applications();
+    model.launchOutput = [this] {
+        const Shell::Output *output = m_shell->output({});
+        return output ? output->name : std::string();
+    };
     model.clearNewInstalled(m_launchpad->takeOpenedApplications());
     m_subscriptions.push_back(model.applicationLaunched.connect([this] { m_launchpad->hide(); }));
     m_subscriptions.push_back(m_view->dismissRequested.connect([this] { m_launchpad->hide(); }));
@@ -53,6 +57,7 @@ LaunchpadWindow::~LaunchpadWindow()
     m_subscriptions.clear();
     m_launchpad->showWindow = nullptr;
     m_launchpad->hideWindow = nullptr;
+    m_launchpad->applications().launchOutput = nullptr;
     m_window.reset();
     m_wallpaper.reset();
     m_launchpad.reset();

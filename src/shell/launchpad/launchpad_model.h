@@ -5,6 +5,7 @@
 #ifndef CUTEFISH_SHELL_LAUNCHPAD_LAUNCHPAD_MODEL_H_
 #define CUTEFISH_SHELL_LAUNCHPAD_LAUNCHPAD_MODEL_H_
 
+#include <functional>
 #include <optional>
 #include <set>
 #include <string>
@@ -81,11 +82,13 @@ public:
 
     void sendToDesktop(const std::string &key);
 
-    bool launch(const std::string &idOrPath);
-    bool launchRow(int row);
+    bool launch(const std::string &idOrPath, const std::string &outputName = {});
+    bool launchRow(int row, const std::string &outputName = {});
 
     void save();
 
+    // The output the launchpad window is on, for app starts that name none.
+    std::function<std::string()> launchOutput;
     base::Signal<> applicationLaunched;
 
 private:

@@ -116,6 +116,9 @@ public:
     void setServerResize(bool enabled) { m_serverResize = enabled; }
     const std::string &restoreId() const { return m_restoreId; }
     void setRestoreId(const std::string &id) { m_restoreId = id; }
+    // The xdg-activation token the client proved it received for this start.
+    const std::string &activationToken() const { return m_activationToken; }
+    void setActivationToken(const std::string &token) { m_activationToken = token; }
     const base::Size &restoreSize() const { return m_restoreSize; }
     void setRestoreSize(const base::Size &size) { m_restoreSize = size; }
     const std::optional<PlacementAnchor> &placementAnchor() const { return m_placementAnchor; }
@@ -553,6 +556,7 @@ private:
     ResizeAnchor m_resizeAnchor = ResizeAnchor::TopLeft;
     bool m_serverResize = false;
     std::string m_restoreId;
+    std::string m_activationToken;
     // -1x-1 until the client sets one.
     base::Size m_restoreSize {-1, -1};
     std::optional<PlacementAnchor> m_placementAnchor;

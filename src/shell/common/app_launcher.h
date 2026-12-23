@@ -25,15 +25,19 @@ class ApplicationLauncher
 public:
     using Done = std::function<void(bool started)>;
     using TokenSource = std::function<std::string()>;
+    using LaunchRecorder = std::function<void(const std::string &appId, const std::string &token,
+                                              const std::string &outputName)>;
 
     // `createToken`, when given, makes the activation token each start carries.
+    // `recordLaunch`, when given, sees the token and clicked output of each start.
     explicit ApplicationLauncher(base::dbus::Connection *bus = base::dbus::Connection::session(),
-                                 TokenSource createToken = {});
+                                 TokenSource createToken = {},
+                                 LaunchRecorder recordLaunch = {});
 
     void launch(const base::DesktopEntry &entry, const std::vector<std::string> &arguments = {},
-                Done done = {});
+                Done done = {}, const std::string &outputName = {});
     void launchCommand(const std::vector<std::string> &command, const std::string &workingDirectory,
-                       const std::string &appId, Done done = {});
+                       const std::string &appId, Done done = {}, const std::string &outputName = {});
     void openUri(const std::string &uri);
     void quitApplication(const std::string &appId);
     // For a bundle while nothing runs bundles: the file manager offers to
@@ -45,9 +49,11 @@ public:
 
 private:
     std::string newToken() const;
+    std::string startToken(const std::string &appId, const std::string &outputName);
 
     base::dbus::Proxy m_runtime;
     TokenSource m_createToken;
+    LaunchRecorder m_recordLaunch;
     PendingCalls m_calls;
 };
 

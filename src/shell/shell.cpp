@@ -210,8 +210,16 @@ TaskManager &Shell::tasks()
 
 ApplicationLauncher &Shell::launcher()
 {
-    if (!m_launcher)
-        m_launcher = std::make_unique<ApplicationLauncher>(bus(), m_environment.createActivationToken);
+    if (!m_launcher) {
+        wm::WindowManager *manager = windowManager();
+        m_launcher = std::make_unique<ApplicationLauncher>(
+                bus(), m_environment.createActivationToken,
+                [manager](const std::string &appId, const std::string &token,
+                          const std::string &outputName) {
+                    if (manager)
+                        manager->recordLaunch(appId, token, outputName);
+                });
+    }
     return *m_launcher;
 }
 

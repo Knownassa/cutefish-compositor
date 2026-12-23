@@ -64,6 +64,15 @@ void DBusAcceleratorDelegate::toggleClipboardHistory()
     call("org.cutefish.ClipboardHistory", "/ClipboardHistory", "toggle");
 }
 
+void DBusAcceleratorDelegate::toggleEmojiPicker()
+{
+    if (emojiPickerToggle) {
+        emojiPickerToggle();
+        return;
+    }
+    call("org.cutefish.EmojiPicker", "/EmojiPicker", "toggle");
+}
+
 void DBusAcceleratorDelegate::mediaPlayPause()
 {
     call("org.cutefish.MenuBar", "/MenuBar", "mediaPlayPause");

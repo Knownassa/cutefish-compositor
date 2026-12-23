@@ -10,6 +10,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -25,6 +26,7 @@
 #include "input/event_sink.h"
 #include "scene/animation_types.h"
 #include "wm/activation.h"
+#include "wm/launch_placement.h"
 #include "wm/placement.h"
 #include "wm/stacking.h"
 #include "wm/stranded_windows.h"
@@ -94,6 +96,8 @@ struct WindowInit {
     bool modal = false;
     // Empty means outputForNewWindow().
     base::Rect output;
+    // `output` came from a shell launch record, so it wins over a remembered display.
+    bool launchOutput = false;
     std::function<void()> closeCallback;
 };
 
@@ -297,11 +301,22 @@ public:
     void setWorkArea(const base::Rect &bounds);
 
     base::Rect outputForNewWindow() const;
+    // Remember which display a shell launch was clicked on until its first
+    // window claims the record or the token lifetime ends.
+    void recordLaunch(const std::string &applicationId, const std::string &activationToken,
+                      const std::string &outputName,
+                      std::chrono::steady_clock::time_point deadline =
+                              std::chrono::steady_clock::now() + kActivationTokenLifetime);
+    // Empty when no live record names a display that still exists.
+    std::optional<base::Rect> takeLaunchOutput(const std::string &applicationId,
+                                               const std::string &activationToken);
     // Empty when there is no such output.
     base::Rect workAreaForOutput(const base::Rect &outputBounds) const;
     base::Rect restingWorkAreaForOutput(const base::Rect &outputBounds) const;
     base::Rect placementWorkAreaForOutput(const base::Rect &outputBounds) const;
-    base::Rect boundsForNewWindow(const Window *window, base::Rect bounds) const;
+    base::Rect boundsForNewWindow(const Window *window, base::Rect bounds,
+                                  bool launchOutput = false,
+                                  const base::Rect &launchOutputBounds = {}) const;
     // `position` is in global coordinates.
     void moveWindowTo(Window *window, const base::Point &position);
 
@@ -377,7 +392,9 @@ private:
     void releaseKeyboardGrab();
     void attachSheet(Window *sheet, uint64_t parentId);
     void rememberPlacement(const Window *window);
-    bool restorePlacement(const Window *window, base::Rect *bounds) const;
+    bool restorePlacement(const Window *window, base::Rect *bounds,
+                          const base::Rect *preferredOutput = nullptr) const;
+    std::optional<base::Rect> outputBoundsForName(const std::string &waylandName) const;
 
     compositor::Compositor *m_compositor = nullptr;
     input::Seat *m_seat = nullptr;
@@ -424,6 +441,7 @@ private:
     std::map<compositor::Surface *, ShellWindowMetadata> m_shellMetadata;
     std::map<const Window *, std::string> m_windowOutputs;
     StrandedWindows m_strandedWindows;
+    LaunchPlacements m_launchPlacements;
     struct RememberedPlacement {
         base::Rect bounds;
         base::Rect output;

@@ -78,6 +78,7 @@ bool ScreenRecording::start(const Target &target, const std::string &path)
 
     m_path = path;
     m_output.clear();
+    m_startedAt = {};
     m_process = std::make_unique<base::Process>(core::mainLoop());
     int connection = -1;
     if (m_connect) {
@@ -136,6 +137,7 @@ void ScreenRecording::onOutput(std::string_view output)
     m_output += output;
     if (!m_recording && m_output.find("started") != std::string::npos) {
         m_recording = true;
+        m_startedAt = std::chrono::system_clock::now();
         recordingChanged();
     }
 }
@@ -158,8 +160,10 @@ void ScreenRecording::onFinished(int exitCode, bool crashed)
     core::mainLoop()->post([process = std::shared_ptr<base::Process>(std::move(m_process))] {});
 
     const bool wasRecording = std::exchange(m_recording, false);
-    if (wasRecording)
+    if (wasRecording) {
+        m_startedAt = {};
         recordingChanged();
+    }
     finished(ok, error);
 }
 

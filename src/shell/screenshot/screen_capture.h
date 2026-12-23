@@ -113,6 +113,11 @@ public:
     void startCaptureMode();
     void stopRecording();
     bool isRecording() const;
+    // Unset until the recorder reports "started".
+    std::chrono::system_clock::time_point recordingStartedAt() const;
+    bool recordingMicrophone() const { return m_recordingMicrophone; }
+    // What the running recording captures, in user-facing words.
+    const std::string &recordingTarget() const { return m_recordingTarget; }
     // Taken at once, with the shutter and a notification, so no capture goes unseen.
     // An empty name means the only output.
     using PictureDone = std::function<void(std::optional<std::string> png, const std::string &error)>;
@@ -212,6 +217,8 @@ private:
     std::vector<base::Job> m_jobs;
     std::shared_ptr<SavingNames> m_saving;
     bool m_recordingStarting = false;
+    bool m_recordingMicrophone = false;
+    std::string m_recordingTarget;
     std::unique_ptr<base::Timer> m_settle;
 
     bool m_active = false;

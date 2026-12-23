@@ -33,6 +33,7 @@
 #include "shell/menubar/menu_bar.h"
 #include "shell/menubar/menu_bar_backdrop.h"
 #include "shell/wallpaper/wallpaper.h"
+#include "shell/island/island_view.h"
 #include "shell/menubar/menu_bar_window.h"
 #include "shell/menubar/status_icon.h"
 #include "shell/menubar/status_items_view.h"
@@ -257,6 +258,63 @@ TEST_F(MenuBarViewTest, AnUnchangedClockDrawsNoFrame)
     bar->clock()->setChecked(true);
     frame();
     EXPECT_GT(statistics.rendered, rendered);
+}
+
+TEST_F(MenuBarViewTest, AnIdleIslandDrawsNoFrame)
+{
+    // Not across a minute's end, when the clock legitimately changes.
+    const time_t second = std::time(nullptr) % 60;
+    if (second >= 56)
+        std::this_thread::sleep_for(std::chrono::seconds(61 - second));
+    // Let the first-layout theme refresh and other posted work finish.
+    test::processPendingEvents();
+    test::runFor(std::chrono::milliseconds(50));
+    frame();
+    ASSERT_NE(nullptr, bar->island());
+    ASSERT_FALSE(bar->island()->isVisible());
+    const ui::FrameStatistics &statistics = bar->window()->window()->frameStatistics();
+    uint64_t rendered = statistics.rendered;
+
+    // Nothing active: waiting causes no frame.
+    test::runFor(std::chrono::milliseconds(1200));
+    frame();
+    EXPECT_EQ(rendered, statistics.rendered);
+
+    // Media has no ticking time, so the island settles and stays idle.
+    shell::Activity media;
+    media.id = "media";
+    media.priority = shell::ActivityPriority::Media;
+    media.text = "Song";
+    media.detail = "Band";
+    bar->activities().set(media);
+    // Its built-in cover and any posted layout work finish once.
+    uint64_t settled = statistics.rendered;
+    int quiet = 0;
+    while (quiet < 3) {
+        test::runFor(std::chrono::milliseconds(100));
+        frame();
+        if (statistics.rendered == settled) {
+            ++quiet;
+        } else {
+            settled = statistics.rendered;
+            quiet = 0;
+        }
+    }
+    EXPECT_TRUE(bar->island()->isVisible());
+    // Keep the wait away from a minute boundary.
+    const time_t measureSecond = std::time(nullptr) % 60;
+    if (measureSecond >= 57) {
+        std::this_thread::sleep_for(std::chrono::seconds(61 - measureSecond));
+        frame();
+    }
+    rendered = statistics.rendered;
+    test::runFor(std::chrono::milliseconds(1100));
+    frame();
+    EXPECT_EQ(rendered, statistics.rendered);
+
+    bar->activities().remove("media");
+    frame();
+    EXPECT_FALSE(bar->island()->isVisible());
 }
 
 TEST_F(MenuBarViewTest, IndicatorsPickTheIcons)

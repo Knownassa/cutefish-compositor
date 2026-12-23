@@ -5,6 +5,7 @@
 #ifndef CUTEFISH_SHELL_SCREENSHOT_SCREEN_RECORDING_H_
 #define CUTEFISH_SHELL_SCREENSHOT_SCREEN_RECORDING_H_
 
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -46,6 +47,8 @@ public:
 
     bool isRunning() const { return m_process != nullptr; }
     const std::string &path() const { return m_path; }
+    // Unset until the recorder reports "started".
+    std::chrono::system_clock::time_point startedAt() const { return m_startedAt; }
 
     static std::vector<std::string> arguments(const Target &target, const std::string &path);
 
@@ -68,6 +71,7 @@ private:
     int64_t m_pid = 0;
     std::string m_path;
     std::string m_output;
+    std::chrono::system_clock::time_point m_startedAt {};
     bool m_recording = false;
     base::Timer m_killTimer;
 };
