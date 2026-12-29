@@ -39,6 +39,9 @@ jobs:
           ref: 60d51bc5b8f078bdf02e86c9161fa7ba614c00c4
           path: deps/framework
           persist-credentials: false
+      - name: Check private protocol copies
+        shell: bash
+        run: bash compositor/ci/check-protocols.sh
       - name: Build and install in dependency order
         shell: bash
         run: bash compositor/ci/build-fedora.sh
