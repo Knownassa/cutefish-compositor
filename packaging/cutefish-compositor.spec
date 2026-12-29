@@ -76,7 +76,6 @@ install -Dm644 "%{SOURCE1}" "%{buildroot}%{_datadir}/wayland-sessions/cutefish.d
 %config(noreplace) %{_sysconfdir}/pam.d/cutefish-auth-fingerprint
 %{_datadir}/cutefish-compositor/
 %{_datadir}/licenses/cutefish-compositor/*.xml
-%{_datadir}/dbus-1/interfaces/*
 %{_datadir}/applications/cutefish-overview.desktop
 %{_datadir}/applications/cutefish-screenshot.desktop
 %{_datadir}/wayland-sessions/cutefish.desktop
