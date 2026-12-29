@@ -1,0 +1,22 @@
+#!/usr/bin/make -f
+export CMAKE_BUILD_PARALLEL_LEVEL ?= 2
+export DH_VERBOSE = 1
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+	true
+
+override_dh_auto_build:
+	true
+
+override_dh_auto_install:
+	test -n "$(CUTEFISH_DEPS)"
+	PAM_CONFIG="$(CURDIR)/packaging/pam/cutefish-auth-debian" PAM_FINGERPRINT_CONFIG="$(CURDIR)/packaging/pam/cutefish-auth-fingerprint-debian" bash packaging/build-stack.sh "$(CUTEFISH_DEPS)/toolkit" "$(CUTEFISH_DEPS)/framework" "$(CURDIR)" "$(CURDIR)/debian/cutefish-desktop" "$(CURDIR)/debian/build"
+
+override_dh_auto_clean:
+	rm -rf debian/build
+
+override_dh_shlibdeps:
+	dh_shlibdeps -l$(CURDIR)/debian/cutefish-desktop/usr/lib/x86_64-linux-gnu -l$(CURDIR)/debian/cutefish-desktop/usr/lib

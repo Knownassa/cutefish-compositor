@@ -1,0 +1,67 @@
+name: Distribution matrix
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - distro: fedora
+            image: fedora:45
+          - distro: arch
+            image: archlinux:base-devel
+          - distro: debian
+            image: debian:trixie
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install Fedora bootstrap
+        if: matrix.distro == 'fedora'
+        run: dnf install -y git rpm-build rpmdevtools dnf5-plugins curl dbus-daemon mesa-dri-drivers
+      - name: Install Arch bootstrap
+        if: matrix.distro == 'arch'
+        run: pacman -Syu --noconfirm --needed base-devel git sudo dbus mesa
+      - name: Install Debian bootstrap
+        if: matrix.distro == 'debian'
+        run: |
+          apt-get update
+          apt-get install -y ca-certificates git curl dpkg-dev debhelper unzip dbus-daemon libgl1-mesa-dri
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build and install Fedora RPMs
+        if: matrix.distro == 'fedora'
+        run: |
+          bash ci/build-rpms.sh
+          dnf install -y "${RUNNER_TEMP}"/cutefish-rpmbuild/RPMS/*/*.rpm
+          bash ci/check-licenses.sh
+          dbus-run-session -- bash ci/smoke-headless.sh
+      - name: Build and install Arch package
+        if: matrix.distro == 'arch'
+        run: |
+          useradd -m builder
+          echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder
+          chmod 440 /etc/sudoers.d/builder
+          chown -R builder packaging
+          su builder -s /bin/bash -c 'cd "$GITHUB_WORKSPACE/packaging" && makepkg -s --noconfirm'
+          pacman -U --noconfirm packaging/*.pkg.tar.zst
+          dbus-run-session -- bash ci/smoke-headless.sh
+      - name: Build and install Debian package
+        if: matrix.distro == 'debian'
+        run: |
+          apt-get build-dep -y .
+          bash ci/fetch-stack.sh "${RUNNER_TEMP}/cutefish-deps"
+          export CUTEFISH_DEPS="${RUNNER_TEMP}/cutefish-deps"
+          chmod +x debian/rules
+          dpkg-buildpackage -b -us -uc
+          apt-get install -y ../cutefish-desktop_*_amd64.deb
+          dbus-run-session -- bash ci/smoke-headless.sh
