@@ -59,6 +59,7 @@ mkdir -p third_party/skia
 tar -xf "%{SOURCE1}" -C third_party/skia --strip-components=1
 unzip -q "%{SOURCE2}" -d third_party/skia/bin
 chmod +x third_party/skia/bin/gn
+cp third_party/skia/LICENSE LICENSE.skia
 
 %build
 %cmake -DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Release
@@ -70,7 +71,7 @@ chmod +x third_party/skia/bin/gn
 %find_lang cutefish-toolkit
 
 %files -f cutefish-toolkit.lang
-%license LICENSE third_party/skia/LICENSE
+%license LICENSE LICENSE.skia
 %{_libdir}/libcutefish-toolkit*.so.*
 
 %files devel

@@ -27,3 +27,23 @@ jobs:
         run: |
           dnf install -y "${RUNNER_TEMP}"/cutefish-rpmbuild/RPMS/*/*.rpm
           dbus-run-session -- bash ci/smoke-headless.sh
+      - name: Verify installed license notices
+        shell: bash
+        run: bash ci/check-licenses.sh
+      - name: Check RPM artifact contents
+        shell: bash
+        run: |
+          shopt -s nullglob
+          rpms=("${RUNNER_TEMP}"/cutefish-rpmbuild/RPMS/*/*.rpm)
+          if [[ ${#rpms[@]} -ne 6 ]]; then
+            echo "Expected six RPMs, found ${#rpms[@]}" >&2
+            exit 1
+          fi
+          printf '%s\n' "${rpms[@]}"
+      - name: Upload verified Fedora RPMs
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cutefish-fedora45-x86_64-rpms
+          path: ${{ runner.temp }}/cutefish-rpmbuild/RPMS/*/*.rpm
+          if-no-files-found: error
+          compression-level: 0
