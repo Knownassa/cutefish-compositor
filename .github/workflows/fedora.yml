@@ -14,13 +14,31 @@ jobs:
     runs-on: ubuntu-latest
     container: fedora:45
     steps:
-      - name: Install configure tools
-        run: dnf install -y cmake gcc gcc-c++ git pkgconf-pkg-config
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - name: Record Fedora and tool versions
+      - name: Install build dependencies
         run: |
-          cat /etc/os-release
-          cmake --version
-          c++ --version
-      - name: Configure compositor
-        run: cmake -S . -B "$RUNNER_TEMP/cutefish-build" -DCMAKE_INSTALL_PREFIX=/usr
+          dnf install -y cmake gcc gcc-c++ clang ninja-build git python3 pkgconf-pkg-config \
+            wayland-devel wayland-protocols-devel libglvnd-devel libxkbcommon-devel \
+            systemd-devel fontconfig-devel freetype-devel harfbuzz-devel libicu-devel \
+            libpng-devel libjpeg-turbo-devel zlib-ng-compat-devel expat-devel \
+            libwebp-devel libtiff-devel libheif-devel libjxl-devel libseat-devel \
+            libdrm-devel mesa-libgbm-devel libinput-devel libxcb-devel pam-devel pipewire-devel
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: compositor
+          persist-credentials: false
+      # Temporary upstream snapshots until the two Knownassa forks exist.
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: cutefishos/cutefish-toolkit
+          ref: 6c8e76b97a6916f22db1ad47e849cb8795d8ec56
+          path: deps/toolkit
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: cutefishos/cutefish-framework
+          ref: 60d51bc5b8f078bdf02e86c9161fa7ba614c00c4
+          path: deps/framework
+          persist-credentials: false
+      - name: Build and install in dependency order
+        shell: bash
+        run: bash compositor/ci/build-fedora.sh
