@@ -17,7 +17,7 @@ configure_build_install() {
 }
 configure_build_install "$toolkit" toolkit
 configure_build_install "$build/framework-entry" framework -DCUTEFISH_FRAMEWORK_SOURCE_DIR="$framework" '-DCUTEFISH_FRAMEWORK_CLIENTS=accounts;appearance;audio;bluez;networkmanager;powerprofiles;upower'
-configure_build_install "$compositor" compositor -DCUTEFISH_PAM_CONFIG="$compositor/data/cutefish-auth-fedora" -DCUTEFISH_PAM_FINGERPRINT_CONFIG="$compositor/data/cutefish-auth-fingerprint-fedora"
+configure_build_install "$compositor" compositor -DCUTEFISH_PAM_CONFIG="${PAM_CONFIG:-$compositor/data/cutefish-auth-fedora}" -DCUTEFISH_PAM_FINGERPRINT_CONFIG="${PAM_FINGERPRINT_CONFIG:-$compositor/data/cutefish-auth-fingerprint-fedora}"
 install -Dm644 "$assets/cutefish.desktop" "$stage/usr/share/wayland-sessions/cutefish.desktop"
 for notice in LICENSE LICENSE.chromium LICENSE.sommelier LICENSE.apsl; do
   install -Dm644 "$compositor/$notice" "$stage/usr/share/doc/cutefish-desktop/licenses/$notice"
