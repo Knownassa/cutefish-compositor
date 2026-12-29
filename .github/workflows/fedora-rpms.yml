@@ -15,10 +15,15 @@ jobs:
     container: fedora:45
     steps:
       - name: Install RPM tooling
-        run: dnf install -y git rpm-build rpmdevtools dnf5-plugins curl
+        run: dnf install -y git rpm-build rpmdevtools dnf5-plugins curl dbus-daemon mesa-dri-drivers
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
       - name: Build RPMs from staged sources
         shell: bash
         run: bash ci/build-rpms.sh
+      - name: Install built packages and smoke test
+        shell: bash
+        run: |
+          dnf install -y "${RUNNER_TEMP}"/cutefish-rpmbuild/RPMS/*/*.rpm
+          dbus-run-session -- bash ci/smoke-headless.sh
