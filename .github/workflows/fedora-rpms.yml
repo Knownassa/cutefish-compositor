@@ -27,3 +27,6 @@ jobs:
         run: |
           dnf install -y "${RUNNER_TEMP}"/cutefish-rpmbuild/RPMS/*/*.rpm
           dbus-run-session -- bash ci/smoke-headless.sh
+      - name: Verify installed license notices
+        shell: bash
+        run: bash ci/check-licenses.sh
