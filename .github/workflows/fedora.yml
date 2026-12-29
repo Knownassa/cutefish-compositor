@@ -1,0 +1,26 @@
+name: Fedora
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fedora:
+    runs-on: ubuntu-latest
+    container: fedora:45
+    steps:
+      - name: Install configure tools
+        run: dnf install -y cmake gcc gcc-c++ git pkgconf-pkg-config
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Record Fedora and tool versions
+        run: |
+          cat /etc/os-release
+          cmake --version
+          c++ --version
+      - name: Configure compositor
+        run: cmake -S . -B "$RUNNER_TEMP/cutefish-build" -DCMAKE_INSTALL_PREFIX=/usr
