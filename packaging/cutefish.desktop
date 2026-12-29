@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Cutefish
+Comment=Cutefish Wayland desktop
+Exec=cutefish-compositor
+TryExec=cutefish-compositor
+Type=Application
+DesktopNames=Cutefish;

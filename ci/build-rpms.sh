@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -euo pipefail
+set -x
+
+source_dir="$(cd "$(dirname "$0")/.." && pwd)"
+top="${RUNNER_TEMP}/cutefish-rpmbuild"
+mkdir -p "${top}"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
+cp "${source_dir}/packaging/cutefish.desktop" "${top}/SOURCES/"
+cp "${source_dir}/ci/framework-clients/CMakeLists.txt" "${top}/SOURCES/framework-clients-CMakeLists.txt"
+
+# Stage all remote sources before starting any RPM build.
+for package in cutefish-toolkit cutefish-framework-clients cutefish-compositor; do
+  cp "${source_dir}/packaging/${package}.spec" "${top}/SPECS/"
+  spectool -g -C "${top}/SOURCES" "${top}/SPECS/${package}.spec"
+done
+
+for package in cutefish-toolkit cutefish-framework-clients cutefish-compositor; do
+  spec="${top}/SPECS/${package}.spec"
+  dnf builddep -y "${spec}"
+  rpmbuild -bb --define "_topdir ${top}" --define 'debug_package %{nil}' "${spec}"
+  if [[ "${package}" != cutefish-compositor ]]; then
+    dnf install -y "${top}"/RPMS/*/*.rpm
+  fi
+done
+
+find "${top}/RPMS" -name '*.rpm' -print
