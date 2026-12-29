@@ -1,0 +1,8 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Cutefish
+Source: https://github.com/Knownassa/cutefish-compositor
+
+Files: *
+Copyright: Cutefish contributors
+License: BSD-3-Clause
+ See LICENSE and the additional notices in /usr/share/doc/cutefish-desktop/licenses.
