@@ -5,7 +5,7 @@ set -x
 source_dir="$(cd "$(dirname "$0")/.." && pwd)"
 deps_dir="${GITHUB_WORKSPACE}/deps"
 build_dir="${RUNNER_TEMP}/cutefish"
-prefix=/usr/local
+prefix=/usr
 
 # Source acquisition happens before any package build.
 "${deps_dir}/toolkit/scripts/fetch-skia.sh"
