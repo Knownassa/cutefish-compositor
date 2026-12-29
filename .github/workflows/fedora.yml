@@ -21,7 +21,7 @@ jobs:
             systemd-devel fontconfig-devel freetype-devel harfbuzz-devel libicu-devel \
             libpng-devel libjpeg-turbo-devel zlib-ng-compat-devel expat-devel \
             libwebp-devel libtiff-devel libheif-devel libjxl-devel libseat-devel \
-            libdrm-devel mesa-libgbm-devel libinput-devel libxcb-devel pam-devel pipewire-devel
+            libdrm-devel mesa-libgbm-devel libinput-devel libxcb-devel pam-devel pipewire-devel dbus-daemon mesa-dri-drivers
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           path: compositor
@@ -45,3 +45,6 @@ jobs:
       - name: Build and install in dependency order
         shell: bash
         run: bash compositor/ci/build-fedora.sh
+      - name: Smoke test headless startup and shutdown
+        shell: bash
+        run: dbus-run-session -- bash compositor/ci/smoke-headless.sh
