@@ -1,0 +1,21 @@
+Source: cutefish-desktop
+Section: x11
+Priority: optional
+Maintainer: Cutefish Packaging <packaging@cutefish.org>
+Build-Depends: debhelper-compat (= 13), cmake, g++, clang, ninja-build, pkg-config, gettext, unzip,
+ libwayland-dev (>= 1.23), wayland-protocols (>= 1.39), libglvnd-dev, libxkbcommon-dev,
+ libsystemd-dev, libudev-dev, libfontconfig-dev, libfreetype-dev, libharfbuzz-dev,
+ libicu-dev, libpng-dev, libjpeg-dev, zlib1g-dev, libexpat1-dev, libwebp-dev,
+ libtiff-dev, libheif-dev, libjxl-dev, libseat-dev, libdrm-dev, libgbm-dev,
+ libinput-dev, libxcb1-dev, libxcb-composite0-dev, libxcb-xfixes0-dev,
+ libxcb-shape0-dev, libxcb-sync-dev, libxcb-render0-dev, libpam0g-dev,
+ libpipewire-0.3-dev, libspa-0.2-dev
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: cutefish-desktop
+Architecture: amd64
+Depends: ${shlibs:Depends}, ${misc:Depends}, xwayland, adwaita-icon-theme
+Recommends: libpam-fprintd
+Description: Cutefish Wayland compositor and desktop session
+ Includes the toolkit, framework clients and compositor.
