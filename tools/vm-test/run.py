@@ -33,7 +33,7 @@ def main():
     for vm in vms:
         if vm["distro"] not in ("fedora", "arch", "debian"):
             raise SystemExit("Unsupported distro")
-        if not all(vm.get(k) for k in ("snapshot", "ssh", "packages", "session_start", "session_stop")):
+        if not (vm.get("packages") or vm.get("artifact")) or not all(vm.get(k) for k in ("snapshot", "ssh", "session_start", "session_stop")):
             raise SystemExit("Missing VM configuration")
         if vm["ssh"].startswith("-") or any(c.isspace() for c in vm["ssh"]):
             raise SystemExit("Invalid SSH destination")
@@ -84,9 +84,16 @@ def main():
             snapshots = run(virsh + ["snapshot-list", name, "--name"]).stdout.splitlines()
             if vm["snapshot"] not in snapshots:
                 raise RuntimeError("Configured snapshot not found")
-            packages = pathlib.Path(vm["packages"]).resolve()
+            if vm.get("artifact"):
+                artifact = vm["artifact"]
+                packages = folder / "artifact"
+                packages.mkdir()
+                run(["gh", "run", "download", str(artifact["run_id"]), "-R",
+                     artifact["repo"], "-n", artifact["name"], "-D", str(packages)], timeout=1200)
+            else:
+                packages = pathlib.Path(vm["packages"]).resolve()
             pattern = {"fedora": "*.rpm", "arch": "*.pkg.tar.zst", "debian": "*.deb"}[vm["distro"]]
-            files = sorted(packages.glob(pattern))
+            files = sorted(packages.rglob(pattern))
             if not files or not all(p.is_file() for p in files):
                 raise RuntimeError("No matching local packages in " + str(packages))
             # Mark ownership before revert, since it can start the domain before returning an error.
@@ -105,8 +112,10 @@ def main():
             q = shlex.quote(remote)
             install = {"fedora": "sudo -n dnf install -y", "arch": "sudo -n pacman -U --noconfirm",
                        "debian": "sudo -n apt-get install -y"}[vm["distro"]]
-            result = guest(install + " " + q + "/" + pattern)
+            result = guest(install + " " + q + "/" + pattern, check=False)
             (folder / "install.log").write_text(result.stdout)
+            if result.returncode:
+                raise RuntimeError("Package installation failed; see install.log")
             result = guest(vm["session_start"])
             (folder / "session-start.log").write_text(result.stdout)
             time.sleep(8)
