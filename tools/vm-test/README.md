@@ -31,7 +31,14 @@ never force-powers off a guest.
 
    Native Boxes uses virsh -c qemu:///session. For Flatpak Boxes use
    flatpak run --command=virsh org.gnome.Boxes -c qemu:///session.
-   Check guest-ping with qemu-agent-command for the named VM after boot.
+   After boot, check the named VM with the matching command, for example
+
+   ~~~bash
+   virsh -c qemu:///session qemu-agent-command 'Cutefish Fedora' '{"execute":"guest-ping"}'
+   flatpak run --command=virsh org.gnome.Boxes -c qemu:///session qemu-agent-command 'Cutefish Fedora' '{"execute":"guest-ping"}'
+   ~~~
+
+   Only one command applies to your installation. Use the same backend as Boxes.
    If Flatpak lacks virsh or agent access, use the native Boxes installation
    or SSH with a reachable host alias. The agent permits root commands and
    file writes in the guest. Use it only with trusted disposable VMs.
