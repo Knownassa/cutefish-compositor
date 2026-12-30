@@ -10,6 +10,7 @@ jobs:
         with:
           persist-credentials: false
       - run: |
+          bash -n tools/vm-test/guest-setup.sh
           python3 -m py_compile tools/vm-test/run.py tools/vm-test/guest_agent.py
           python3 tools/vm-test/test_runner.py
           python3 tools/vm-test/run.py --config tools/vm-test/config.example.json --dry-run
