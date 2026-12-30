@@ -65,3 +65,5 @@ jobs:
           dpkg-buildpackage -b -us -uc
           apt-get install -y ../cutefish-desktop_*_amd64.deb
           dbus-run-session -- bash ci/smoke-headless.sh
+      - name: Check installed runtime resources
+        run: bash ci/check-runtime.sh
