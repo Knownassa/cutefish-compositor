@@ -7,6 +7,8 @@ Version:        1.0
 Release:        0.1.git6c8e76b%{?dist}
 Summary:        Cutefish Wayland UI toolkit
 License:        BSD-3-Clause
+# JPEG XL is loaded dynamically and is not detected by RPM's ELF scanner.
+Requires:       libjxl
 URL:            https://github.com/cutefishos/cutefish-toolkit
 Source0:        %{url}/archive/%{toolkit_rev}.tar.gz#/cutefish-toolkit-%{toolkit_rev}.tar.gz
 Source1:        https://github.com/google/skia/archive/%{skia_rev}.tar.gz#/skia-%{skia_rev}.tar.gz
