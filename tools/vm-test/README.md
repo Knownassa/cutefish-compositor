@@ -1,86 +1,59 @@
 # Boxes VM tests
 
-Run on your Linux host as the user who runs GNOME Boxes. Use dedicated test
-VMs. Restoring a snapshot discards all changes since it was made. Only names in
-your configuration are operated on. The runner refuses already-running VMs and
-never force-powers off a guest.
+Use dedicated, disposable VMs. Restoring a snapshot discards changes made after
+it. Automatic login exposes the test account to anyone with access to the VM.
 
 ## One-time setup
 
-1. Create Fedora, Arch and Debian VMs in Boxes. Install and enable an SSH
-   server in each if using SSH. Set up host SSH keys and verify each host key
-   manually. Use a reachable address or SSH host alias.
-2. Boxes often uses user-mode networking, which does not normally expose the
-   guest SSH port to the host. The runner detects user/passt interfaces in
-   libvirt XML and prefers the QEMU guest agent when configured. It also falls
-   back to the agent if SSH fails. This requires a trusted guest with a working
-   virtio agent channel. It does not change network or VM definitions.
-3. For agent transport, install qemu-guest-agent in the guest using its package
-   manager (dnf, pacman or apt), then run
-   sudo systemctl start qemu-guest-agent. Enable it if the distribution
-   provides an installable unit. The VM needs a virtio channel named
-   org.qemu.guest_agent.0. With the VM shut down, inspect its XML using the
-   appropriate virsh command below. If absent, back up the XML and use virsh
-   edit on that named VM to add this channel inside devices.
-
-   ~~~xml
-   <channel type='unix'>
-     <target type='virtio' name='org.qemu.guest_agent.0'/>
-   </channel>
-   ~~~
-
-   Native Boxes uses virsh -c qemu:///session. For Flatpak Boxes use
-   flatpak run --command=virsh org.gnome.Boxes -c qemu:///session.
-   After boot, check the named VM with the matching command, for example
+1. Create Fedora, Arch and Debian VMs in Boxes. Copy
+   tools/vm-test/guest-setup.sh from this PR into each VM. Inside each VM run
 
    ~~~bash
-   virsh -c qemu:///session qemu-agent-command 'Cutefish Fedora' '{"execute":"guest-ping"}'
-   flatpak run --command=virsh org.gnome.Boxes -c qemu:///session qemu-agent-command 'Cutefish Fedora' '{"execute":"guest-ping"}'
+   sudo bash guest-setup.sh --user "$(whoami)"
+   sudo poweroff
    ~~~
 
-   Only one command applies to your installation. Use the same backend as Boxes.
-   If Flatpak lacks virsh or agent access, use the native Boxes installation
-   or SSH with a reachable host alias. The agent permits root commands and
-   file writes in the guest. Use it only with trusted disposable VMs.
-4. Install a working Cutefish login session and configure a guest user service
-   that starts it on an active local seat. Set session_start and session_stop
-   to the corresponding commands. Verify them manually. A user service alone
-   does not acquire a graphical seat. For agent transport set agent_user to
-   the non-root account with that seat and a running systemd user manager.
-   For SSH configure narrowly scoped passwordless sudo for package installation
-   and the system journal. SSH must also have access to the user's session bus.
-5. Shut down each VM and create a clean snapshot named clean in Boxes. Verify
-   that restoration works. Leave the VMs shut down before testing.
-6. Install host Python 3, libvirt virsh and optionally OpenSSH and GitHub CLI.
-   Flatpak Boxes is invoked with its own virsh and session. Native and Flatpak
-   sessions may differ. Choose backend explicitly if detection is ambiguous.
-
-## Run
+   The script installs SSH, the QEMU guest agent and greetd, configures the
+   local login and installs the session checker. It changes the VM's display
+   manager for the next boot. It refuses to run outside a VM. The user must
+   be an existing non-root account. Use the same account in agent_user.
+2. Create a clean snapshot named clean while each VM is shut down. Keep it
+   shut down before running tests.
+3. On the Linux host install Python 3 and virsh. Flatpak Boxes uses its own
+   libvirt session. Install Flatpak for that backend. Install gh if using
+   GitHub artifacts. Copy config.example.json to vm-test.local.json and
+   replace VM names, users and package paths.
 
 ~~~bash
 cp tools/vm-test/config.example.json vm-test.local.json
-# Edit names, snapshots, package paths, users and session commands first.
+# Edit vm-test.local.json
 python3 tools/vm-test/run.py --config vm-test.local.json --dry-run
 python3 tools/vm-test/run.py --config vm-test.local.json
 ~~~
 
-Set transport to auto, ssh or agent. For SSH set ssh to user@host and remove
-agent_user if no agent is installed. For agent set agent_user and omit ssh.
-Auto detects user-mode networking and prefers the agent for it when available.
-Use absolute package directories with all packages for the guest architecture.
-Alternatively replace packages with an artifact object
+The runner restores only configured VMs, adds a virtio QEMU agent channel
+when needed, boots, installs packages and waits for an active local Cutefish
+session with a Wayland socket. It collects logs, package lists, missing icon
+warnings and a screenshot, then shuts down the guest. No manual XML or
+service files are needed. Dry run performs no VM operations. A failed shutdown
+is reported for manual attention.
+
+Use absolute package folders containing all packages for the guest architecture.
+Instead of packages, an entry may contain
 
 ~~~json
 {"artifact":{"repo":"Knownassa/cutefish-compositor","run_id":"RUN_ID","name":"ARTIFACT_NAME"}}
 ~~~
 
-Authenticate gh for private artifacts. Dry run performs no VM operations.
-Results contain install and session logs, package lists, journal excerpts,
-missing icon warnings, a screenshot and a JSON report. Screenshots can be blank
-with 3D acceleration. A passing process check does not establish visual
-correctness. Review logs and screenshots manually. Logs may contain private data.
+Authenticate gh for private artifacts. Auto transport prefers the guest agent
+on user-mode networking. SSH is optional. To use it, set ssh to a reachable
+user@host, transport to ssh and session_user to the login account. SSH needs
+key access and passwordless sudo for privileged runner commands. The agent
+provides root access to the guest, so use trusted disposable VMs only.
 
-VMs cannot validate NVIDIA hardware, real multi-monitor behavior or suspend.
-If shutdown times out, inspect the named VM in Boxes. Flatpak may deny access
-to the output directory or screenshots. Choose a host-accessible output path.
-Do not run the runner as root.
+The runner detects native and Flatpak Boxes sessions. Set backend to native
+or flatpak if detection is ambiguous. Flatpak must be able to access the
+output directory and run virsh. Results may contain private logs. Screenshots
+can be blank with 3D acceleration. A session check does not validate visual
+quality. VMs cannot verify NVIDIA hardware, real multi-monitor behavior or
+suspend.
