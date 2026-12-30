@@ -4,6 +4,10 @@ Name:           cutefish-compositor
 Version:        1.0
 Release:        0.1.git2a3c220%{?dist}
 Summary:        Cutefish Wayland compositor and shell
+Requires:       cutefish-icons
+Requires:       hicolor-icon-theme
+Requires:       shared-mime-info
+Requires:       fontconfig
 License:        BSD-3-Clause AND APSL-2.0 AND Unicode-3.0
 URL:            https://github.com/Knownassa/cutefish-compositor
 Source0:        %{url}/archive/%{compositor_rev}.tar.gz#/cutefish-compositor-%{compositor_rev}.tar.gz
