@@ -1,4 +1,3 @@
-import importlib.util
 import pathlib
 import sys
 import unittest
@@ -21,6 +20,13 @@ class RunnerTests(unittest.TestCase):
                                      ["virsh"], "test", True)
             self.assertEqual(kind, "agent")
             agent.return_value.call.assert_called_once_with("guest-ping")
+
+    def test_existing_agent_channel_is_not_duplicated(self):
+        with patch.object(runner, "run") as run:
+            run.return_value.stdout = ("<domain><devices><channel><target "
+                                       "name='org.qemu.guest_agent.0'/></channel></devices></domain>")
+            runner.ensure_agent_channel(["virsh"], "test", pathlib.Path("/unused"))
+            self.assertEqual(run.call_count, 1)
 
     def test_agent_username_validation(self):
         with self.assertRaises(ValueError):
