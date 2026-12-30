@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
-"""Run only explicitly configured Boxes domains. See README.md."""
+"""Test explicitly configured, powered-off Boxes guests."""
 import argparse
 import json
 import pathlib
+import re
 import shlex
 import subprocess
 import time
+import xml.etree.ElementTree as ET
+
+from guest_agent import Agent
+
 
 def run(args, timeout=120, check=True):
     result = subprocess.run(args, text=True, stdout=subprocess.PIPE,
@@ -14,11 +19,55 @@ def run(args, timeout=120, check=True):
         raise RuntimeError(f"{shlex.join(args)}: {result.stdout}")
     return result
 
-def available(args):
-    try:
-        return run(args, timeout=15, check=False).returncode == 0
-    except (OSError, subprocess.TimeoutExpired):
-        return False
+
+def user_network(xml):
+    root = ET.fromstring(xml)
+    return any(i.get("type") == "user" or
+               (i.find("backend") is not None and i.find("backend").get("type") == "passt")
+               for i in root.findall("./devices/interface"))
+
+
+class SSH:
+    def __init__(self, destination):
+        self.destination = destination
+        self.args = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", destination]
+
+    def run(self, command, privileged=False):
+        if privileged:
+            command = "sudo -n sh -c " + shlex.quote(command)
+        return run(self.args + [command], timeout=1200, check=False)
+
+    def copy(self, source, destination):
+        run(["scp", "-o", "BatchMode=yes", str(source),
+             self.destination + ":" + destination], timeout=1200)
+
+
+def connect(vm, virsh, name, user_mode):
+    mode = vm.get("transport", "auto")
+    # Prefer the agent for user-mode networking when explicitly provisioned.
+    order = (["agent", "ssh"] if user_mode else ["ssh", "agent"]) if mode == "auto" else [mode]
+    deadline = time.monotonic() + 180
+    errors = {}
+    while time.monotonic() < deadline:
+        for kind in order:
+            try:
+                if kind == "agent" and vm.get("agent_user"):
+                    transport = Agent(virsh, name, vm["agent_user"])
+                    transport.call("guest-ping")
+                    result = transport.run("true")
+                elif kind == "ssh" and vm.get("ssh"):
+                    transport = SSH(vm["ssh"])
+                    result = run(transport.args + ["true"], timeout=12, check=False)
+                else:
+                    continue
+                if result.returncode == 0:
+                    return kind, transport
+                errors[kind] = result.stdout
+            except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired) as exc:
+                errors[kind] = str(exc)
+        time.sleep(2)
+    raise RuntimeError("No guest transport became ready: " + repr(errors))
+
 
 def main():
     parser = argparse.ArgumentParser()
@@ -33,14 +82,24 @@ def main():
     for vm in vms:
         if vm["distro"] not in ("fedora", "arch", "debian"):
             raise SystemExit("Unsupported distro")
-        if not (vm.get("packages") or vm.get("artifact")) or not all(vm.get(k) for k in ("snapshot", "ssh", "session_start", "session_stop")):
+        if not (vm.get("packages") or vm.get("artifact")) or not all(
+                vm.get(k) for k in ("snapshot", "session_start", "session_stop")):
             raise SystemExit("Missing VM configuration")
-        if vm["ssh"].startswith("-") or any(c.isspace() for c in vm["ssh"]):
+        mode = vm.get("transport", "auto")
+        if mode not in ("auto", "ssh", "agent"):
+            raise SystemExit("Invalid transport")
+        if mode in ("auto", "ssh") and not vm.get("ssh") and not vm.get("agent_user"):
+            raise SystemExit("Set ssh or agent_user")
+        if mode == "ssh" and not vm.get("ssh") or mode == "agent" and not vm.get("agent_user"):
+            raise SystemExit("Missing selected transport configuration")
+        if vm.get("ssh") and (vm["ssh"].startswith("-") or any(c.isspace() for c in vm["ssh"])):
             raise SystemExit("Invalid SSH destination")
+        if vm.get("agent_user") and not re.fullmatch(r"[a-z_][a-z0-9_-]*", vm["agent_user"]):
+            raise SystemExit("Invalid agent_user")
     if args.dry_run:
         for vm in vms:
-            print(f"{vm['distro']}: {vm['name']} snapshot={vm['snapshot']} "
-                  f"packages={vm.get('packages', 'GitHub artifact')} SSH={vm['ssh']} (no VM operations)")
+            print(vm["distro"], vm["name"], "snapshot=" + vm["snapshot"],
+                  "transport=" + vm.get("transport", "auto"), "(no VM operations)")
         return
     output = pathlib.Path(config.get("output", "vm-test-results")).resolve()
     output.mkdir(parents=True, exist_ok=True)
@@ -58,7 +117,7 @@ def main():
             except (OSError, subprocess.TimeoutExpired):
                 pass
         if len(matches) != 1:
-            raise SystemExit("Cannot uniquely identify Boxes session; set backend to native or flatpak")
+            raise SystemExit("Cannot uniquely identify Boxes session; set backend explicitly")
         backend = matches[0]
     if backend not in candidates:
         raise SystemExit("Invalid backend")
@@ -73,17 +132,16 @@ def main():
         folder.mkdir()
         report = {"name": name, "distro": vm["distro"], "backend": backend, "pass": False}
         started = False
-        ssh = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", vm["ssh"]]
-        def guest(command, check=True):
-            return run(ssh + [command], timeout=1200, check=check)
+        guest = None
         try:
-            # Never reset an already running guest.
             state = run(virsh + ["domstate", name]).stdout.strip()
             if state != "shut off":
                 raise RuntimeError("Domain must be shut off before snapshot restore: " + state)
             snapshots = run(virsh + ["snapshot-list", name, "--name"]).stdout.splitlines()
             if vm["snapshot"] not in snapshots:
                 raise RuntimeError("Configured snapshot not found")
+            report["user_mode_network"] = user_network(run(virsh + ["dumpxml", name]).stdout)
+            pattern = {"fedora": "*.rpm", "arch": "*.pkg.tar.zst", "debian": "*.deb"}[vm["distro"]]
             if vm.get("artifact"):
                 artifact = vm["artifact"]
                 packages = folder / "artifact"
@@ -92,60 +150,65 @@ def main():
                      artifact["repo"], "-n", artifact["name"], "-D", str(packages)], timeout=1200)
             else:
                 packages = pathlib.Path(vm["packages"]).resolve()
-            pattern = {"fedora": "*.rpm", "arch": "*.pkg.tar.zst", "debian": "*.deb"}[vm["distro"]]
-            files = sorted(packages.rglob(pattern))
-            if not files or not all(p.is_file() for p in files):
-                raise RuntimeError("No matching local packages in " + str(packages))
-            # Mark ownership before revert, since it can start the domain before returning an error.
+            files = sorted(p for p in packages.rglob(pattern) if p.is_file())
+            if not files or any(not re.fullmatch(r"[A-Za-z0-9_.+~:-]+", p.name) for p in files):
+                raise RuntimeError("No packages or unsafe package filenames")
+            if len({p.name for p in files}) != len(files):
+                raise RuntimeError("Duplicate package filenames")
             started = True
             run(virsh + ["snapshot-revert", name, vm["snapshot"], "--running"], timeout=180)
-            for _ in range(90):
-                if available(ssh + ["true"]):
-                    break
-                time.sleep(2)
-            else:
-                raise RuntimeError("SSH did not become ready")
-            remote = guest("mktemp -d /tmp/cutefish-test.XXXXXXXX").stdout.strip()
-            if not remote.startswith("/tmp/cutefish-test.") or "\n" in remote:
+            kind, guest = connect(vm, virsh, name, report["user_mode_network"])
+            report["transport"] = kind
+            remote = guest.run("mktemp -d /tmp/cutefish-test.XXXXXXXX").stdout.strip()
+            if not re.fullmatch(r"/tmp/cutefish-test\.[A-Za-z0-9]+", remote):
                 raise RuntimeError("Unexpected guest temporary directory")
-            run(["scp", "-o", "BatchMode=yes", *map(str, files), vm["ssh"] + ":" + remote + "/"], timeout=1200)
-            q = shlex.quote(remote)
-            install = {"fedora": "sudo -n dnf install -y", "arch": "sudo -n pacman -U --noconfirm",
-                       "debian": "sudo -n apt-get install -y"}[vm["distro"]]
-            result = guest(install + " " + q + "/" + pattern, check=False)
+            destinations = []
+            for file in files:
+                dest = remote + "/" + file.name
+                guest.copy(file, dest)
+                destinations.append(dest)
+            install = {"fedora": "dnf install -y", "arch": "pacman -U --noconfirm",
+                       "debian": "apt-get install -y"}[vm["distro"]]
+            result = guest.run(install + " " + shlex.join(destinations), privileged=True)
             (folder / "install.log").write_text(result.stdout)
             if result.returncode:
                 raise RuntimeError("Package installation failed; see install.log")
-            result = guest(vm["session_start"], check=False)
+            result = guest.run(vm["session_start"])
             (folder / "session-start.log").write_text(result.stdout)
             time.sleep(8)
             for label, command in {
                 "journal": "journalctl --user -b --no-pager",
-                "system-journal": "sudo -n journalctl -b --no-pager _EXE=/usr/bin/cutefish-compositor",
-                "session": "loginctl list-sessions --no-pager",
                 "compositor": "journalctl --user -b --no-pager _COMM=cutefish-compo",
+                "session": "loginctl list-sessions --no-pager",
                 "graphics": "command -v glxinfo >/dev/null && glxinfo -B || true",
-                "packages": {"fedora": "rpm -qa", "arch": "pacman -Q", "debian": "dpkg-query -W"}[vm["distro"]],
+                "packages": {"fedora": "rpm -qa", "arch": "pacman -Q",
+                             "debian": "dpkg-query -W"}[vm["distro"]],
             }.items():
-                (folder / (label + ".log")).write_text(guest(command, check=False).stdout)
-            journal = (folder / "journal.log").read_text() + (folder / "system-journal.log").read_text()
+                (folder / (label + ".log")).write_text(guest.run(command).stdout)
+            system = guest.run("journalctl -b --no-pager _EXE=/usr/bin/cutefish-compositor",
+                               privileged=True)
+            (folder / "system-journal.log").write_text(system.stdout)
+            journal = (folder / "journal.log").read_text() + system.stdout
             (folder / "missing-icons.log").write_text("\n".join(
                 line for line in journal.splitlines() if "icon" in line.lower()
                 and any(w in line.lower() for w in ("missing", "not found", "failed", "unknown"))))
             shot = run(virsh + ["screenshot", name, str(folder / "screen.ppm")], check=False)
-            report["screenshot"] = shot.stdout
-            report["pass"] = result.returncode == 0 and guest("pgrep -x cutefish-compo >/dev/null || pgrep -f '^(/usr/bin/)?cutefish-compositor( |$)' >/dev/null", check=False).returncode == 0
+            report["screenshot"] = {"exit": shot.returncode, "message": shot.stdout}
+            process = guest.run("pgrep -x cutefish-compo >/dev/null || "
+                                "pgrep -f '^(/usr/bin/)?cutefish-compositor( |$)' >/dev/null")
+            report["pass"] = result.returncode == 0 and process.returncode == 0
             if not report["pass"]:
-                report["error"] = "Compositor process not found"
+                report["error"] = "Session start or compositor process check failed"
         except Exception as exc:
             report["error"] = str(exc)
         finally:
             if started:
                 try:
-                    try:
-                        guest(vm["session_stop"], check=False)
-                    except (OSError, subprocess.TimeoutExpired, RuntimeError):
-                        pass
+                    if guest:
+                        try:
+                            guest.run(vm["session_stop"])
+                        except (OSError, subprocess.TimeoutExpired, RuntimeError):
+                            pass
                     run(virsh + ["shutdown", name], timeout=60, check=False)
                     for _ in range(60):
                         if run(virsh + ["domstate", name]).stdout.strip() == "shut off":
@@ -161,6 +224,7 @@ def main():
         print(name, "PASS" if report["pass"] else "FAIL", folder)
         failed |= not report["pass"]
     raise SystemExit(1 if failed else 0)
+
 
 if __name__ == "__main__":
     main()
