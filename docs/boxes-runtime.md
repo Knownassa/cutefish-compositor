@@ -27,3 +27,17 @@ This does not prove which renderer the compositor uses. Check compositor
 logs as well. Capture the names of failing applications and missing icons.
 Headless CI cannot verify visual appearance, latency, GPU drivers, login,
 authentication or multi-monitor operation.
+
+## Evidence from the Boxes log
+
+The supplied log identifies virtio GPU and Mesa llvmpipe software rendering.
+It records missed frame slots and delayed input dispatch. This supports software
+rendering as a likely contributor to lag. It does not establish that the package
+changes improve frame timing. The log also records a portal dependency failure,
+an unavailable BlueZ service and display recovery failure after the seat was
+disabled. These require separate guest service and seat investigation.
+
+The Cutefish theme is now packaged. Missing application-specific icons can
+still come from absent application packages or icon names. Check the affected
+application and exact icon name in the guest. JPEG XL libraries are loaded
+dynamically, so the packages also declare the runtime dependency explicitly.
