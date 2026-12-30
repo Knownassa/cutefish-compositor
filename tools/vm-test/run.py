@@ -123,6 +123,8 @@ def main():
                 "journal": "journalctl --user -b --no-pager",
                 "system-journal": "sudo -n journalctl -b --no-pager _EXE=/usr/bin/cutefish-compositor",
                 "session": "loginctl list-sessions --no-pager",
+                "compositor": "journalctl --user -b --no-pager _COMM=cutefish-compo",
+                "graphics": "command -v glxinfo >/dev/null && glxinfo -B || true",
                 "packages": {"fedora": "rpm -qa", "arch": "pacman -Q", "debian": "dpkg-query -W"}[vm["distro"]],
             }.items():
                 (folder / (label + ".log")).write_text(guest(command, check=False).stdout)
@@ -140,7 +142,10 @@ def main():
         finally:
             if started:
                 try:
-                    guest(vm["session_stop"], check=False)
+                    try:
+                        guest(vm["session_stop"], check=False)
+                    except (OSError, subprocess.TimeoutExpired, RuntimeError):
+                        pass
                     run(virsh + ["shutdown", name], timeout=60, check=False)
                     for _ in range(60):
                         if run(virsh + ["domstate", name]).stdout.strip() == "shut off":
