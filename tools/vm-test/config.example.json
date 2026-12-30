@@ -1,0 +1,33 @@
+{
+  "backend": "auto",
+  "output": "vm-test-results",
+  "vms": [
+    {
+      "distro": "fedora",
+      "name": "Cutefish Fedora",
+      "snapshot": "clean",
+      "ssh": "tester@192.168.122.10",
+      "packages": "/absolute/path/fedora-rpms",
+      "session_start": "systemctl --user start cutefish-test-session.service",
+      "session_stop": "systemctl --user stop cutefish-test-session.service"
+    },
+    {
+      "distro": "arch",
+      "name": "Cutefish Arch",
+      "snapshot": "clean",
+      "ssh": "tester@192.168.122.11",
+      "packages": "/absolute/path/arch-packages",
+      "session_start": "systemctl --user start cutefish-test-session.service",
+      "session_stop": "systemctl --user stop cutefish-test-session.service"
+    },
+    {
+      "distro": "debian",
+      "name": "Cutefish Debian",
+      "snapshot": "clean",
+      "ssh": "tester@192.168.122.12",
+      "packages": "/absolute/path/debs",
+      "session_start": "systemctl --user start cutefish-test-session.service",
+      "session_stop": "systemctl --user stop cutefish-test-session.service"
+    }
+  ]
+}
