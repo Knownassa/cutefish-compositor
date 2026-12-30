@@ -41,3 +41,9 @@ The Cutefish theme is now packaged. Missing application-specific icons can
 still come from absent application packages or icon names. Check the affected
 application and exact icon name in the guest. JPEG XL libraries are loaded
 dynamically, so the packages also declare the runtime dependency explicitly.
+
+The desktop package recommends the system services used by the framework
+clients. Installing a service does not guarantee it is enabled or running.
+Check systemctl status NetworkManager, bluetooth, upower and accounts-daemon
+in the guest. Service names may differ by distribution. A portal also needs
+a compatible backend, which is not supplied by this package.
