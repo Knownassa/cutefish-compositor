@@ -51,6 +51,10 @@ Summary:        Cutefish desktop session
 Requires:       %{name}%{?_isa} = %{version}-%{release}
 Requires:       xorg-x11-server-Xwayland
 Requires:       adwaita-icon-theme
+Recommends:     NetworkManager
+Recommends:     bluez
+Recommends:     upower
+Recommends:     accountsservice
 
 %description -n cutefish-desktop
 Installs the Cutefish compositor and its Wayland session entry.
