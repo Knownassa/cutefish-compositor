@@ -45,6 +45,21 @@ Instead of packages, an entry may contain
 {"artifact":{"repo":"Knownassa/cutefish-compositor","run_id":"RUN_ID","name":"ARTIFACT_NAME"}}
 ~~~
 
+## Download CI packages
+
+Use the successful run ID for the corresponding workflow. Fedora packages come
+from Fedora RPMs, and Arch and Debian packages come from Distribution matrix.
+
+~~~bash
+gh run download FEDORA_RUN_ID -R Knownassa/cutefish-compositor -n cutefish-fedora45-x86_64-rpms -D ./fedora-rpms
+gh run download MATRIX_RUN_ID -R Knownassa/cutefish-compositor -n cutefish-arch-x86_64-packages -D ./arch-packages
+gh run download MATRIX_RUN_ID -R Knownassa/cutefish-compositor -n cutefish-debian-trixie-amd64-debs -D ./debs
+~~~
+
+Point each packages field at its downloaded directory. Alternatively set the
+artifact name and run_id in the config as shown above. Artifacts are uploaded
+only after the corresponding build, installation and smoke checks pass.
+
 Authenticate gh for private artifacts. Auto transport prefers the guest agent
 on user-mode networking. SSH is optional. To use it, set ssh to a reachable
 user@host, transport to ssh and session_user to the login account. SSH needs
