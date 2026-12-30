@@ -42,6 +42,16 @@ class SSH:
              self.destination + ":" + destination], timeout=1200)
 
 
+def ensure_agent_channel(virsh, name, folder):
+    xml = ET.fromstring(run(virsh + ["dumpxml", name, "--inactive"]).stdout)
+    if any(t.get("name") == "org.qemu.guest_agent.0"
+           for t in xml.findall("./devices/channel/target")):
+        return
+    channel = folder / "guest-agent-channel.xml"
+    channel.write_text("<channel type='unix'><target type='virtio' name='org.qemu.guest_agent.0'/></channel>\n")
+    run(virsh + ["attach-device", name, str(channel), "--config"])
+
+
 def connect(vm, virsh, name, user_mode):
     mode = vm.get("transport", "auto")
     # Prefer the agent for user-mode networking when explicitly provisioned.
@@ -83,7 +93,7 @@ def main():
         if vm["distro"] not in ("fedora", "arch", "debian"):
             raise SystemExit("Unsupported distro")
         if not (vm.get("packages") or vm.get("artifact")) or not all(
-                vm.get(k) for k in ("snapshot", "session_start", "session_stop")):
+                vm.get(k) for k in ("snapshot",)):
             raise SystemExit("Missing VM configuration")
         mode = vm.get("transport", "auto")
         if mode not in ("auto", "ssh", "agent"):
@@ -94,6 +104,9 @@ def main():
             raise SystemExit("Missing selected transport configuration")
         if vm.get("ssh") and (vm["ssh"].startswith("-") or any(c.isspace() for c in vm["ssh"])):
             raise SystemExit("Invalid SSH destination")
+        session_user = vm.get("session_user") or vm.get("agent_user")
+        if not re.fullmatch(r"[a-z_][a-z0-9_-]*", session_user or ""):
+            raise SystemExit("Set session_user or agent_user to the guest login account")
         if vm.get("agent_user") and not re.fullmatch(r"[a-z_][a-z0-9_-]*", vm["agent_user"]):
             raise SystemExit("Invalid agent_user")
     if args.dry_run:
@@ -155,8 +168,16 @@ def main():
                 raise RuntimeError("No packages or unsafe package filenames")
             if len({p.name for p in files}) != len(files):
                 raise RuntimeError("Duplicate package filenames")
+            snapshot_xml = ET.fromstring(run(virsh + ["snapshot-dumpxml", name, vm["snapshot"]]).stdout)
+            if snapshot_xml.findtext("state") != "shutoff":
+                raise RuntimeError("Clean snapshot must be taken with the VM shut down")
             started = True
-            run(virsh + ["snapshot-revert", name, vm["snapshot"], "--running"], timeout=180)
+            run(virsh + ["snapshot-revert", name, vm["snapshot"]], timeout=180)
+            if run(virsh + ["domstate", name]).stdout.strip() != "shut off":
+                raise RuntimeError("Snapshot did not restore a powered-off VM")
+            if vm.get("transport", "auto") != "ssh" and vm.get("agent_user"):
+                ensure_agent_channel(virsh, name, folder)
+            run(virsh + ["start", name], timeout=180)
             kind, guest = connect(vm, virsh, name, report["user_mode_network"])
             report["transport"] = kind
             remote = guest.run("mktemp -d /tmp/cutefish-test.XXXXXXXX").stdout.strip()
@@ -173,19 +194,29 @@ def main():
             (folder / "install.log").write_text(result.stdout)
             if result.returncode:
                 raise RuntimeError("Package installation failed; see install.log")
-            result = guest.run(vm["session_start"])
-            (folder / "session-start.log").write_text(result.stdout)
-            time.sleep(8)
+            marker = guest.run("touch /run/cutefish-test-installed", privileged=True)
+            if marker.returncode:
+                raise RuntimeError("Could not signal package installation: " + marker.stdout)
+            session_user = vm.get("session_user") or vm["agent_user"]
+            deadline = time.monotonic() + 180
+            while True:
+                status = guest.run("/usr/local/libexec/cutefish-test-status " + shlex.quote(session_user),
+                                   privileged=True)
+                if status.returncode == 0 or time.monotonic() >= deadline:
+                    break
+                time.sleep(3)
+            (folder / "session-status.log").write_text(status.stdout)
+            report["session_active"] = status.returncode == 0
             for label, command in {
                 "journal": "journalctl --user -b --no-pager",
-                "compositor": "journalctl --user -b --no-pager _COMM=cutefish-compo",
+                "compositor": "journalctl --user -b --no-pager -t cutefish-test-session",
                 "session": "loginctl list-sessions --no-pager",
                 "graphics": "command -v glxinfo >/dev/null && glxinfo -B || true",
                 "packages": {"fedora": "rpm -qa", "arch": "pacman -Q",
                              "debian": "dpkg-query -W"}[vm["distro"]],
             }.items():
                 (folder / (label + ".log")).write_text(guest.run(command).stdout)
-            system = guest.run("journalctl -b --no-pager _EXE=/usr/bin/cutefish-compositor",
+            system = guest.run("journalctl -b --no-pager -u greetd.service; journalctl -b --no-pager _EXE=/usr/bin/cutefish-compositor; journalctl -b --no-pager -t cutefish-test-session",
                                privileged=True)
             (folder / "system-journal.log").write_text(system.stdout)
             journal = (folder / "journal.log").read_text() + system.stdout
@@ -194,11 +225,10 @@ def main():
                 and any(w in line.lower() for w in ("missing", "not found", "failed", "unknown"))))
             shot = run(virsh + ["screenshot", name, str(folder / "screen.ppm")], check=False)
             report["screenshot"] = {"exit": shot.returncode, "message": shot.stdout}
-            process = guest.run("pgrep -x cutefish-compo >/dev/null || "
-                                "pgrep -f '^(/usr/bin/)?cutefish-compositor( |$)' >/dev/null")
-            report["pass"] = result.returncode == 0 and process.returncode == 0
+            report["pass"] = report["session_active"]
             if not report["pass"]:
-                report["error"] = "Session start or compositor process check failed"
+                report["error"] = "Active local Cutefish session and Wayland socket not found"
+
         except Exception as exc:
             report["error"] = str(exc)
         finally:
@@ -206,7 +236,7 @@ def main():
                 try:
                     if guest:
                         try:
-                            guest.run(vm["session_stop"])
+                            guest.run("systemctl stop greetd.service", privileged=True)
                         except (OSError, subprocess.TimeoutExpired, RuntimeError):
                             pass
                     run(virsh + ["shutdown", name], timeout=60, check=False)
