@@ -7,6 +7,7 @@ fetch_tree() {
   mkdir -p "$target"
   curl -fL --retry 3 "$url" | tar -xz -C "$target" --strip-components=1
 }
+fetch_tree https://github.com/cutefishos/icons/archive/e8cd78d458b1405aa50afa1074c360eed7d7faf5.tar.gz "$dest/icons"
 fetch_tree https://github.com/cutefishos/cutefish-toolkit/archive/6c8e76b97a6916f22db1ad47e849cb8795d8ec56.tar.gz "$dest/toolkit"
 fetch_tree https://github.com/cutefishos/cutefish-framework/archive/60d51bc5b8f078bdf02e86c9161fa7ba614c00c4.tar.gz "$dest/framework"
 fetch_tree https://github.com/google/skia/archive/9512aca3e71f1f5b9d8148e3936b43e7213d3c91.tar.gz "$dest/toolkit/third_party/skia"
