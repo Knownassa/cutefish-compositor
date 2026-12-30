@@ -7,8 +7,6 @@
       "name": "Cutefish Fedora",
       "snapshot": "clean",
       "packages": "/absolute/path/fedora-rpms",
-      "session_start": "systemctl --user start cutefish-test-session.service",
-      "session_stop": "systemctl --user stop cutefish-test-session.service",
       "transport": "auto",
       "agent_user": "tester"
     },
@@ -17,8 +15,6 @@
       "name": "Cutefish Arch",
       "snapshot": "clean",
       "packages": "/absolute/path/arch-packages",
-      "session_start": "systemctl --user start cutefish-test-session.service",
-      "session_stop": "systemctl --user stop cutefish-test-session.service",
       "transport": "auto",
       "agent_user": "tester"
     },
@@ -27,8 +23,6 @@
       "name": "Cutefish Debian",
       "snapshot": "clean",
       "packages": "/absolute/path/debs",
-      "session_start": "systemctl --user start cutefish-test-session.service",
-      "session_stop": "systemctl --user stop cutefish-test-session.service",
       "transport": "auto",
       "agent_user": "tester"
     }
