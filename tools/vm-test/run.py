@@ -40,7 +40,7 @@ def main():
     if args.dry_run:
         for vm in vms:
             print(f"{vm['distro']}: {vm['name']} snapshot={vm['snapshot']} "
-                  f"packages={vm['packages']} SSH={vm['ssh']} (no VM operations)")
+                  f"packages={vm.get('packages', 'GitHub artifact')} SSH={vm['ssh']} (no VM operations)")
         return
     output = pathlib.Path(config.get("output", "vm-test-results")).resolve()
     output.mkdir(parents=True, exist_ok=True)
@@ -116,7 +116,7 @@ def main():
             (folder / "install.log").write_text(result.stdout)
             if result.returncode:
                 raise RuntimeError("Package installation failed; see install.log")
-            result = guest(vm["session_start"])
+            result = guest(vm["session_start"], check=False)
             (folder / "session-start.log").write_text(result.stdout)
             time.sleep(8)
             for label, command in {
@@ -134,7 +134,7 @@ def main():
                 and any(w in line.lower() for w in ("missing", "not found", "failed", "unknown"))))
             shot = run(virsh + ["screenshot", name, str(folder / "screen.ppm")], check=False)
             report["screenshot"] = shot.stdout
-            report["pass"] = guest("pgrep -x cutefish-compo >/dev/null || pgrep -f '^(/usr/bin/)?cutefish-compositor( |$)' >/dev/null", check=False).returncode == 0
+            report["pass"] = result.returncode == 0 and guest("pgrep -x cutefish-compo >/dev/null || pgrep -f '^(/usr/bin/)?cutefish-compositor( |$)' >/dev/null", check=False).returncode == 0
             if not report["pass"]:
                 report["error"] = "Compositor process not found"
         except Exception as exc:
