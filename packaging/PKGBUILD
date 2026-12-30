@@ -5,7 +5,7 @@ pkgdesc='Cutefish Wayland compositor, shell and toolkit'
 arch=('x86_64')
 url='https://github.com/Knownassa/cutefish-compositor'
 license=('BSD-3-Clause' 'APSL-2.0' 'Unicode-3.0')
-depends=('wayland' 'libglvnd' 'libxkbcommon' 'systemd-libs' 'fontconfig' 'freetype2' 'harfbuzz' 'icu' 'libpng' 'libjpeg-turbo' 'zlib' 'expat' 'libwebp' 'libtiff' 'libheif' 'libjxl' 'seatd' 'libdrm' 'libinput' 'libxcb' 'pam' 'pipewire' 'xorg-xwayland' 'adwaita-icon-theme')
+depends=('wayland' 'libglvnd' 'libxkbcommon' 'systemd-libs' 'fontconfig' 'freetype2' 'harfbuzz' 'icu' 'libpng' 'libjpeg-turbo' 'zlib' 'expat' 'libwebp' 'libtiff' 'libheif' 'libjxl' 'seatd' 'libdrm' 'libinput' 'libxcb' 'pam' 'pipewire' 'xorg-xwayland' 'adwaita-icon-theme' 'hicolor-icon-theme' 'shared-mime-info' 'fontconfig')
 makedepends=('cmake' 'gcc' 'clang' 'ninja' 'pkgconf' 'wayland-protocols' 'gettext' 'unzip' 'python')
 _toolkit=6c8e76b97a6916f22db1ad47e849cb8795d8ec56
 _framework=60d51bc5b8f078bdf02e86c9161fa7ba614c00c4
@@ -17,10 +17,11 @@ source=("toolkit.tar.gz::https://github.com/cutefishos/cutefish-toolkit/archive/
         "compositor.tar.gz::https://github.com/Knownassa/cutefish-compositor/archive/${_compositor}.tar.gz"
         "skia.tar.gz::https://github.com/google/skia/archive/${_skia}.tar.gz"
         "gn.zip::https://chrome-infra-packages.appspot.com/dl/gn/gn/linux-amd64/+/git_revision:${_gn}"
+        "icons.tar.gz::https://github.com/cutefishos/icons/archive/e8cd78d458b1405aa50afa1074c360eed7d7faf5.tar.gz"
         build-stack.sh framework-CMakeLists.txt cutefish.desktop)
 noextract=('skia.tar.gz' 'gn.zip')
 # Source revisions are pinned above. Replace SKIP with release checksums when publishing.
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 prepare() {
   mkdir -p "$srcdir/cutefish-toolkit-$_toolkit/third_party/skia"
   tar -xf "$srcdir/skia.tar.gz" -C "$srcdir/cutefish-toolkit-$_toolkit/third_party/skia" --strip-components=1
@@ -28,7 +29,7 @@ prepare() {
   chmod +x "$srcdir/cutefish-toolkit-$_toolkit/third_party/skia/bin/gn"
 }
 build() {
-  bash "$srcdir/build-stack.sh" "$srcdir/cutefish-toolkit-$_toolkit" "$srcdir/cutefish-framework-$_framework" "$srcdir/cutefish-compositor-$_compositor" "$srcdir/stage" "$srcdir/build"
+  bash "$srcdir/build-stack.sh" "$srcdir/cutefish-toolkit-$_toolkit" "$srcdir/cutefish-framework-$_framework" "$srcdir/cutefish-compositor-$_compositor" "$srcdir/stage" "$srcdir/build" "$srcdir/icons-e8cd78d458b1405aa50afa1074c360eed7d7faf5"
 }
 package() {
   cp -a "$srcdir/stage/." "$pkgdir/"
