@@ -15,7 +15,7 @@ Rules-Requires-Root: no
 
 Package: cutefish-desktop
 Architecture: amd64
-Depends: ${shlibs:Depends}, ${misc:Depends}, xwayland, adwaita-icon-theme
+Depends: ${shlibs:Depends}, ${misc:Depends}, xwayland, adwaita-icon-theme, hicolor-icon-theme, shared-mime-info, fontconfig
 Recommends: libpam-fprintd
 Description: Cutefish Wayland compositor and desktop session
  Includes the toolkit, framework clients and compositor.
