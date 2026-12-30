@@ -1,0 +1,30 @@
+{
+  "backend": "auto",
+  "output": "vm-test-results",
+  "vms": [
+    {
+      "distro": "fedora",
+      "name": "Cutefish Fedora",
+      "snapshot": "clean",
+      "packages": "/absolute/path/fedora-rpms",
+      "transport": "auto",
+      "agent_user": "tester"
+    },
+    {
+      "distro": "arch",
+      "name": "Cutefish Arch",
+      "snapshot": "clean",
+      "packages": "/absolute/path/arch-packages",
+      "transport": "auto",
+      "agent_user": "tester"
+    },
+    {
+      "distro": "debian",
+      "name": "Cutefish Debian",
+      "snapshot": "clean",
+      "packages": "/absolute/path/debs",
+      "transport": "auto",
+      "agent_user": "tester"
+    }
+  ]
+}

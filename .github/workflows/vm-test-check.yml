@@ -1,0 +1,16 @@
+name: VM runner checks
+on: [pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          bash -n tools/vm-test/guest-setup.sh
+          python3 -m py_compile tools/vm-test/run.py tools/vm-test/guest_agent.py
+          python3 tools/vm-test/test_runner.py
+          python3 tools/vm-test/run.py --config tools/vm-test/config.example.json --dry-run
