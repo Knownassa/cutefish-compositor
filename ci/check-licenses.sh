@@ -17,3 +17,4 @@ check() {
 check cutefish-toolkit LICENSE LICENSE.skia
 check cutefish-framework-clients LICENSE
 check cutefish-compositor LICENSE LICENSE.chromium LICENSE.sommelier LICENSE.apsl LICENSE-UNICODE.txt
+check cutefish-icons LICENSE
