@@ -58,7 +58,7 @@ jobs:
       - name: Build and install Debian package
         if: matrix.distro == 'debian'
         run: |
-          apt-get build-dep -y .
+          apt-get build-dep -y ./
           bash ci/fetch-stack.sh "${RUNNER_TEMP}/cutefish-deps"
           export CUTEFISH_DEPS="${RUNNER_TEMP}/cutefish-deps"
           chmod +x debian/rules
@@ -67,3 +67,29 @@ jobs:
           dbus-run-session -- bash ci/smoke-headless.sh
       - name: Check installed runtime resources
         run: bash ci/check-runtime.sh
+      - name: Stage tested Arch packages
+        if: matrix.distro == 'arch'
+        run: |
+          mkdir -p "${RUNNER_TEMP}/cutefish-arch-artifact"
+          cp packaging/*.pkg.tar.zst "${RUNNER_TEMP}/cutefish-arch-artifact/"
+      - name: Upload Arch packages
+        if: matrix.distro == 'arch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cutefish-arch-x86_64-packages
+          path: ${{ runner.temp }}/cutefish-arch-artifact/*.pkg.tar.zst
+          if-no-files-found: error
+          compression-level: 0
+      - name: Stage tested Debian packages
+        if: matrix.distro == 'debian'
+        run: |
+          mkdir -p "${RUNNER_TEMP}/cutefish-debian-artifact"
+          cp ../cutefish-desktop_*_amd64.deb "${RUNNER_TEMP}/cutefish-debian-artifact/"
+      - name: Upload Debian packages
+        if: matrix.distro == 'debian'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cutefish-debian-trixie-amd64-debs
+          path: ${{ runner.temp }}/cutefish-debian-artifact/*.deb
+          if-no-files-found: error
+          compression-level: 0
