@@ -26,7 +26,7 @@ jobs:
     steps:
       - name: Install Fedora bootstrap
         if: matrix.distro == 'fedora'
-        run: dnf install -y git sudo dbus-daemon mesa-dri-drivers
+        run: dnf install -y git sudo util-linux-user dbus-daemon mesa-dri-drivers
       - name: Install Arch bootstrap
         if: matrix.distro == 'arch'
         run: pacman -Syu --noconfirm --needed base-devel git sudo dbus mesa
