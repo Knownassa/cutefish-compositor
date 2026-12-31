@@ -1,0 +1,32 @@
+name: Pinned source checksums
+on:
+  push:
+    branches: [install/checkout-packaging]
+permissions:
+  contents: read
+jobs:
+  checksums:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Hash pinned package sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          source packaging/PKGBUILD
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          for entry in "${source[@]}"; do
+            if [[ "$entry" == *::* ]]; then
+              name="${entry%%::*}"
+              url="${entry#*::}"
+              [[ "$name" == compositor.tar.gz ]] && continue
+              curl --fail --location --retry 3 "$url" -o "$tmp/$name"
+            else
+              name="$entry"
+              cp "packaging/$name" "$tmp/$name"
+            fi
+            sha256sum "$tmp/$name" | sed "s|$tmp/||"
+          done
