@@ -16,7 +16,7 @@ as_root() {
 # Include the checked-out tracked files, including edits to tracked files.
 (
   cd "$source_dir"
-  git ls-files --cached -z |
+  git -c safe.directory="$source_dir" ls-files --cached -z |
     tar --null -T - --transform='flags=r;s,^,cutefish-compositor-checkout/,' \
       -czf "${top}/SOURCES/cutefish-compositor-checkout.tar.gz"
 )
