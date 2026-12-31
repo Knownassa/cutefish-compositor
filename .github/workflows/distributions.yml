@@ -26,7 +26,7 @@ jobs:
     steps:
       - name: Install Fedora bootstrap
         if: matrix.distro == 'fedora'
-        run: dnf install -y git dbus-daemon mesa-dri-drivers
+        run: dnf install -y git sudo dbus-daemon mesa-dri-drivers
       - name: Install Arch bootstrap
         if: matrix.distro == 'arch'
         run: pacman -Syu --noconfirm --needed base-devel git sudo dbus mesa
@@ -38,10 +38,14 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Install from checkout on Fedora
+      - name: Install from checkout as a non-root Fedora user
         if: matrix.distro == 'fedora'
         run: |
-          bash install.sh --yes --output-dir "${RUNNER_TEMP}/cutefish-rpmbuild/RPMS"
+          useradd -m builder
+          echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder
+          chmod 440 /etc/sudoers.d/builder
+          install -d -o builder -g builder /var/tmp/cutefish-ci-artifacts
+          su builder -s /bin/bash -c 'cd "$GITHUB_WORKSPACE" && test "$(id -u)" -ne 0 && sudo -n true && env -u TMPDIR bash install.sh --yes --measure-space --output-dir /var/tmp/cutefish-ci-artifacts'
           test -x /usr/bin/cutefish-session
           test -s /usr/share/wayland-sessions/cutefish.desktop
           test -s /usr/share/xdg-desktop-portal/cutefish-portals.conf

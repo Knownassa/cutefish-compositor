@@ -66,7 +66,7 @@ Installs the Cutefish compositor and its Wayland session entry.
 %build
 %cmake -DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Release \
     -DCUTEFISH_PAM_CONFIG="$PWD/data/cutefish-auth-fedora" \
-    -DCUTEFISH_PAM_FINGERPRINT_CONFIG="$PWD/data/cutefish-auth-fingerprint-fedora"
+    -DCUTEFISH_PAM_FINGERPRINT_CONFIG="$PWD/data/cutefish-auth-fingerprint-fedora" %{?cutefish_local_flags}
 %cmake_build
 
 %install
