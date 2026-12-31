@@ -43,8 +43,8 @@ if [[ "$fstype" == tmpfs || "$fstype" == ramfs ]]; then
   exit 1
 fi
 available="$(df -Pk -- "$base" | awk 'NR == 2 {print $4}')"
-required_kib=$((8 * 1024 * 1024))
-echo "Build location: $base ($fstype); available: ${available} KiB; required: ${required_kib} KiB (8 GiB)."
+required_kib=$((4 * 1024 * 1024))
+echo "Build location: $base ($fstype); available: ${available} KiB; required: ${required_kib} KiB (4 GiB)."
 if (( available < required_kib )); then
   echo "Insufficient space. Free space or set TMPDIR to a larger disk-backed directory." >&2
   exit 1
