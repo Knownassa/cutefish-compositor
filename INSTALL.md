@@ -21,9 +21,12 @@ build dependencies without a prompt.
 
 The build defaults to `/var/tmp`. Set `TMPDIR` to use another writable,
 disk-backed directory. RAM-backed tmpfs and ramfs are rejected. The installer
-requires 8 GiB free in the build filesystem and at least 2 GiB free on the
+requires 4 GiB free in the build filesystem and at least 2 GiB free on the
 filesystems containing `/usr` and `/var/cache` for dependencies. These are
-preflight safeguards, not guaranteed upper bounds. Package caches and existing
+preflight safeguards, not guaranteed upper bounds. The Fedora 45 CI run for
+commit a24e2e3 measured a 410 MiB work-directory peak and a 1.31 GiB
+filesystem free-space decrease. The 4 GiB threshold provides headroom for
+larger dependency caches and build variations. Package caches and existing
 system packages can change the space required.
 
 To record the sampled high-water mark, run
