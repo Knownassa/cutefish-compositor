@@ -1,8 +1,6 @@
-%global compositor_rev 2a3c22021188a7f9ba54dd3aeaab8d3ab882b550
-
 Name:           cutefish-compositor
 Version:        1.0
-Release:        0.1.git2a3c220%{?dist}
+Release:        0.2.checkout%{?dist}
 Summary:        Cutefish Wayland compositor and shell
 Requires:       cutefish-icons
 Requires:       hicolor-icon-theme
@@ -10,7 +8,7 @@ Requires:       shared-mime-info
 Requires:       fontconfig
 License:        BSD-3-Clause AND APSL-2.0 AND Unicode-3.0
 URL:            https://github.com/Knownassa/cutefish-compositor
-Source0:        %{url}/archive/%{compositor_rev}.tar.gz#/cutefish-compositor-%{compositor_rev}.tar.gz
+Source0:        cutefish-compositor-checkout.tar.gz
 Source1:        cutefish.desktop
 
 BuildRequires:  cmake
@@ -51,6 +49,9 @@ Summary:        Cutefish desktop session
 Requires:       %{name}%{?_isa} = %{version}-%{release}
 Requires:       xorg-x11-server-Xwayland
 Requires:       adwaita-icon-theme
+Requires:       xdg-desktop-portal
+Requires:       xdg-desktop-portal-gtk
+Requires:       dbus-tools
 Recommends:     NetworkManager
 Recommends:     bluez
 Recommends:     upower
@@ -60,7 +61,7 @@ Recommends:     accountsservice
 Installs the Cutefish compositor and its Wayland session entry.
 
 %prep
-%autosetup -n cutefish-compositor-%{compositor_rev}
+%autosetup -n cutefish-compositor-checkout
 
 %build
 %cmake -DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Release \
@@ -70,7 +71,9 @@ Installs the Cutefish compositor and its Wayland session entry.
 
 %install
 %cmake_install
-install -Dm644 "%{SOURCE1}" "%{buildroot}%{_datadir}/wayland-sessions/cutefish.desktop"
+install -Dm644 packaging/cutefish-session.desktop "%{buildroot}%{_datadir}/wayland-sessions/cutefish.desktop"
+install -Dm755 packaging/cutefish-session "%{buildroot}%{_bindir}/cutefish-session"
+install -Dm644 packaging/cutefish-portals.conf "%{buildroot}%{_datadir}/xdg-desktop-portal/cutefish-portals.conf"
 
 %find_lang cutefish-compositor
 
@@ -86,6 +89,7 @@ install -Dm644 "%{SOURCE1}" "%{buildroot}%{_datadir}/wayland-sessions/cutefish.d
 %{_datadir}/licenses/cutefish-compositor/*.xml
 %{_datadir}/applications/cutefish-overview.desktop
 %{_datadir}/applications/cutefish-screenshot.desktop
-%{_datadir}/wayland-sessions/cutefish.desktop
-
 %files -n cutefish-desktop
+%{_datadir}/wayland-sessions/cutefish.desktop
+%{_bindir}/cutefish-session
+%{_datadir}/xdg-desktop-portal/cutefish-portals.conf

@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -eu
+export XDG_CURRENT_DESKTOP=Cutefish
+export XDG_SESSION_DESKTOP=cutefish
+export XDG_SESSION_TYPE=wayland
+# Choose the socket before starting the compositor so activated portals can use it.
+export WAYLAND_DISPLAY="cutefish-${UID}-$$"
+if ! dbus-update-activation-environment --systemd XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE WAYLAND_DISPLAY; then
+  echo "Warning: could not update the session activation environment." >&2
+fi
+exec /usr/bin/cutefish-compositor --socket "$WAYLAND_DISPLAY" "$@"
