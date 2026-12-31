@@ -37,7 +37,7 @@ cp "%{SOURCE1}" clients-build-entry/CMakeLists.txt
 %cmake -S clients-build-entry \
     -DCUTEFISH_FRAMEWORK_SOURCE_DIR="$PWD" \
     -DCUTEFISH_FRAMEWORK_CLIENTS="accounts;appearance;audio;bluez;networkmanager;powerprofiles;upower" \
-    -DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Release
+    -DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Release %{?cutefish_local_flags}
 %cmake_build
 
 %install

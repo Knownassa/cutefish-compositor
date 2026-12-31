@@ -1,28 +1,35 @@
 pkgname=cutefish-desktop
 pkgver=1.0
-pkgrel=1
+pkgrel=2
 pkgdesc='Cutefish Wayland compositor, shell and toolkit'
 arch=('x86_64')
 url='https://github.com/Knownassa/cutefish-compositor'
 license=('BSD-3-Clause' 'APSL-2.0' 'Unicode-3.0' 'GPL-3.0-or-later')
-depends=('wayland' 'libglvnd' 'libxkbcommon' 'systemd-libs' 'fontconfig' 'freetype2' 'harfbuzz' 'icu' 'libpng' 'libjpeg-turbo' 'zlib' 'expat' 'libwebp' 'libtiff' 'libheif' 'libjxl' 'seatd' 'libdrm' 'libinput' 'libxcb' 'pam' 'pipewire' 'xorg-xwayland' 'adwaita-icon-theme' 'hicolor-icon-theme' 'shared-mime-info' 'fontconfig')
+depends=('wayland' 'libglvnd' 'libxkbcommon' 'systemd-libs' 'fontconfig' 'freetype2' 'harfbuzz' 'icu' 'libpng' 'libjpeg-turbo' 'zlib' 'expat' 'libwebp' 'libtiff' 'libheif' 'libjxl' 'seatd' 'libdrm' 'libinput' 'libxcb' 'pam' 'pipewire' 'xorg-xwayland' 'adwaita-icon-theme' 'hicolor-icon-theme' 'shared-mime-info' 'fontconfig' 'xdg-desktop-portal' 'xdg-desktop-portal-gtk' 'dbus')
 optdepends=('networkmanager: network management' 'bluez: Bluetooth management' 'upower: power management' 'accountsservice: account information' 'power-profiles-daemon: power profiles')
 makedepends=('cmake' 'gcc' 'clang' 'ninja' 'pkgconf' 'wayland-protocols' 'gettext' 'unzip' 'python')
 _toolkit=6c8e76b97a6916f22db1ad47e849cb8795d8ec56
 _framework=60d51bc5b8f078bdf02e86c9161fa7ba614c00c4
-_compositor=2a3c22021188a7f9ba54dd3aeaab8d3ab882b550
 _skia=9512aca3e71f1f5b9d8148e3936b43e7213d3c91
 _gn=b2afae122eeb6ce09c52d63f67dc53fc517dbdc8
 source=("toolkit.tar.gz::https://github.com/cutefishos/cutefish-toolkit/archive/${_toolkit}.tar.gz"
         "framework.tar.gz::https://github.com/cutefishos/cutefish-framework/archive/${_framework}.tar.gz"
-        "compositor.tar.gz::https://github.com/Knownassa/cutefish-compositor/archive/${_compositor}.tar.gz"
         "skia.tar.gz::https://github.com/google/skia/archive/${_skia}.tar.gz"
         "gn.zip::https://chrome-infra-packages.appspot.com/dl/gn/gn/linux-amd64/+/git_revision:${_gn}"
         "icons.tar.gz::https://github.com/cutefishos/icons/archive/e8cd78d458b1405aa50afa1074c360eed7d7faf5.tar.gz"
         build-stack.sh framework-CMakeLists.txt cutefish.desktop)
 noextract=('skia.tar.gz' 'gn.zip')
-# Source revisions are pinned above. Replace SKIP with release checksums when publishing.
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+# SHA-256 checksums for the pinned sources and local packaging files.
+sha256sums=(
+  '5253aef68e5cfae9377fc700f965532bb9b9bbe55c88ff0eed41629955ad2fdd'
+  'a259e3afa807b272d63747808281ac3c2d58d59133ac743c4a30727d8319538d'
+  '905bebef3fb15d101eb904ea19220c4fc225214818f95b4c480650ecba2a522f'
+  '6a3bfc53d825bccac5e5b4b7bdcc10ce9396a04a689ac684ec3308ca5c7f3d9c'
+  '36524317d56a345b1892da95e403123e18b1b0fd3cf3d447a0c8cdde4b794b1a'
+  '2c1344b90940ad91b13edb3a305dd9e1a0600c4e75d837576c9cf0b09bf636e5'
+  'f06b5b0347dc2e3929a4ab74e7f211588325932a6e2fa739e97e471a19468448'
+  '61b96a38ea22ef0d44e743a6326ab9e4e993a8ba76315b9dc0409be9d25440f8'
+)
 prepare() {
   mkdir -p "$srcdir/cutefish-toolkit-$_toolkit/third_party/skia"
   tar -xf "$srcdir/skia.tar.gz" -C "$srcdir/cutefish-toolkit-$_toolkit/third_party/skia" --strip-components=1
@@ -30,8 +37,11 @@ prepare() {
   chmod +x "$srcdir/cutefish-toolkit-$_toolkit/third_party/skia/bin/gn"
 }
 build() {
-  bash "$srcdir/build-stack.sh" "$srcdir/cutefish-toolkit-$_toolkit" "$srcdir/cutefish-framework-$_framework" "$srcdir/cutefish-compositor-$_compositor" "$srcdir/stage" "$srcdir/build" "$srcdir/icons-e8cd78d458b1405aa50afa1074c360eed7d7faf5"
+  bash "$srcdir/build-stack.sh" "$srcdir/cutefish-toolkit-$_toolkit" "$srcdir/cutefish-framework-$_framework" "${CUTEFISH_COMPOSITOR_SOURCE:-$startdir/..}" "$srcdir/stage" "$srcdir/build" "$srcdir/icons-e8cd78d458b1405aa50afa1074c360eed7d7faf5"
 }
 package() {
   cp -a "$srcdir/stage/." "$pkgdir/"
+  install -Dm755 "${CUTEFISH_COMPOSITOR_SOURCE:-$startdir/..}/packaging/cutefish-session" "$pkgdir/usr/bin/cutefish-session"
+  install -Dm644 "${CUTEFISH_COMPOSITOR_SOURCE:-$startdir/..}/packaging/cutefish-session.desktop" "$pkgdir/usr/share/wayland-sessions/cutefish.desktop"
+  install -Dm644 "${CUTEFISH_COMPOSITOR_SOURCE:-$startdir/..}/packaging/cutefish-portals.conf" "$pkgdir/usr/share/xdg-desktop-portal/cutefish-portals.conf"
 }

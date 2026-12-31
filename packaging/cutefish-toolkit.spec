@@ -64,7 +64,7 @@ chmod +x third_party/skia/bin/gn
 cp third_party/skia/LICENSE LICENSE.skia
 
 %build
-%cmake -DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Release
+%cmake -DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Release %{?cutefish_local_flags}
 %cmake_build
 
 %install
